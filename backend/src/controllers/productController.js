@@ -2,6 +2,7 @@ import Product from "../models/Product.js";
 import { asyncHandler, AppError } from "../utils/appError.js";
 import { uploadImage } from "../config/cloudinary.js";
 import User from "../models/User.js";
+import WhatsAppSettings from "../models/WhatsAppSettings.js";
 import Review from "../models/Review.js";
 import { logActivity } from "../utils/activityLogger.js";
 
@@ -254,13 +255,22 @@ export const getStorefront = asyncHandler(async (req, res) => {
     ...new Set(products.map((p) => p.category).filter(Boolean)),
   ];
 
+    // Prefer the WhatsApp number linked via QR, so orders reach the auto-reply number
+  const waSettings = await WhatsAppSettings.findOne({ user: owner._id }).select(
+    "connected phoneNumber",
+  );
+  const storeWhatsApp =
+    waSettings?.connected && waSettings.phoneNumber
+      ? waSettings.phoneNumber
+      : null;
+
   res.json({
     success: true,
     store: {
       name: owner.businessName || `${owner.firstName} ${owner.lastName}`,
       logo: owner.businessLogo,
       address: owner.businessAddress,
-      phone: owner.phone,
+      phone: storeWhatsApp || owner.phone,
       category: owner.businessCategory,
       storeName: owner.storeName,
       theme: owner.storeTheme || "default",
