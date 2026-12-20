@@ -175,14 +175,14 @@ export default function DashboardLayout() {
     <div className="min-h-screen bg-gray-50 dark:bg-dark font-poppins">
       {sidebarOpen && (
         <div
-          className="fixed inset-0 bg-black/40 z-20 lg:hidden"
+          className="fixed inset-0 bg-black/40 z-[45] lg:hidden" 
           onClick={() => setSidebarOpen(false)}
         />
       )}
 
       {/* Sidebar */}
       <aside
-        className={`sidebar ${sidebarOpen ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0`}
+             className={`sidebar z-50 lg:z-30 ${sidebarOpen ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0`}   
       >
         {/* Logo */}
         <div className="flex items-center gap-3 px-5 py-5 border-b border-dark-200 dark:border-gray-700/40">
@@ -285,36 +285,48 @@ export default function DashboardLayout() {
         </nav>
 
         {/* Bottom user area */}
-        <div className="border-t border-dark-200 dark:border-gray-700/40 p-4 space-y-1 pb-28 lg:pb-4">
-          <button onClick={toggle} className="sidebar-link w-full">
-            {isDark ? <Sun size={18} /> : <Moon size={18} />}
-            <span>{isDark ? "Light Mode" : "Dark Mode"}</span>
-          </button>
+             {/* Bottom user area */}
+        <div className="border-t border-dark-200 dark:border-gray-700/40 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          {/* Quick actions — one compact row */}
+          <div className="grid grid-cols-3 gap-1 mb-2">
+            <button
+              onClick={toggle}
+              className="flex flex-col items-center gap-1 py-2 rounded-xl text-[11px] font-medium text-dark-500 dark:text-gray-400 hover:bg-primary-light hover:text-primary dark:hover:bg-primary/10 transition-all"
+            >
+              {isDark ? <Sun size={18} /> : <Moon size={18} />}
+              <span>{isDark ? "Light" : "Dark"}</span>
+            </button>
 
-          <NavLink
-            to="/dashboard/notifications"
-            className="sidebar-link relative"
-          >
-            <Bell size={18} />
-            <span>Notifications</span>
-            {unreadCount > 0 && (
-              <span className="ml-auto bg-danger text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">
-                {unreadCount}
-              </span>
-            )}
-          </NavLink>
+            <NavLink
+              to="/dashboard/notifications"
+              className={({ isActive }) =>
+                `relative flex flex-col items-center gap-1 py-2 rounded-xl text-[11px] font-medium transition-all hover:bg-primary-light hover:text-primary dark:hover:bg-primary/10 ${
+                  isActive
+                    ? "bg-primary-light text-primary dark:bg-primary/10"
+                    : "text-dark-500 dark:text-gray-400"
+                }`
+              }
+            >
+              <Bell size={18} />
+              <span>Alerts</span>
+              {unreadCount > 0 && (
+                <span className="absolute top-1 left-1/2 ml-2 min-w-[16px] h-4 px-1 bg-danger text-white text-[9px] font-bold rounded-full flex items-center justify-center">
+                  {unreadCount > 9 ? "9+" : unreadCount}
+                </span>
+              )}
+            </NavLink>
 
-          {/* Logout directly under notifications */}
-          <button
-            onClick={logout}
-            className="sidebar-link w-full hover:bg-danger-light hover:text-danger"
-          >
-            <LogOut size={18} />
-            <span>Logout</span>
-          </button>
+            <button
+              onClick={logout}
+              className="flex flex-col items-center gap-1 py-2 rounded-xl text-[11px] font-medium text-dark-500 dark:text-gray-400 hover:bg-danger-light hover:text-danger transition-all"
+            >
+              <LogOut size={18} />
+              <span>Logout</span>
+            </button>
+          </div>
 
-          {/* User info */}
-          <div className="flex items-center gap-3 px-4 py-3 mt-1 bg-gray-50 dark:bg-dark rounded-xl">
+          {/* User info — pinned at the very bottom */}
+          <div className="flex items-center gap-3 px-3 py-2.5 bg-gray-50 dark:bg-dark rounded-xl">
             {user?.businessLogo ? (
               <img
                 src={user.businessLogo}
