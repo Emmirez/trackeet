@@ -100,7 +100,8 @@ const BOTTOM_NAV = [
 export default function DashboardLayout() {
   const { user, logout, refreshUser } = useAuthStore();
   const { isDark, toggle } = useThemeStore();
-  
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
   // Stop the page behind from scrolling while the mobile menu is open
   useEffect(() => {
     document.body.style.overflow = sidebarOpen ? "hidden" : "";
@@ -292,7 +293,6 @@ export default function DashboardLayout() {
         </nav>
 
         {/* Bottom user area */}
-             {/* Bottom user area */}
         <div className="border-t border-dark-200 dark:border-gray-700/40 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           {/* Quick actions — one compact row */}
           <div className="grid grid-cols-3 gap-1 mb-2">
