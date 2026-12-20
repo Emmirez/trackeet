@@ -1,15 +1,31 @@
 import WhatsAppSettings from "../models/WhatsAppSettings.js";
 import WhatsAppLog from "../models/WhatsAppLog.js";
 import dayjs from "dayjs";
-import { exec } from "child_process";
+import pino from "pino";
+import {
+  makeWASocket,
+  makeCacheableSignalKeyStore,
+  fetchLatestBaileysVersion,
+  DisconnectReason,
+  Browsers,
+  isPnUser,
+  isLidUser,
+} from "baileys";
+import { useMongoAuthState, clearMongoAuthState } from "./mongoAuthState.js";
 
-const killChrome = () =>
-  new Promise((resolve) => {
-    exec("taskkill /F /IM chrome.exe /T", () => resolve());
-  });
+// WhatsApp via Baileys (no Chrome/Puppeteer needed).
+// Session is stored in MongoDB, so Render restarts don't log WhatsApp out.
 
-const clients = new Map();
-const qrCodes = new Map();
+const logger = pino({ level: process.env.BAILEYS_LOG_LEVEL || "error" });
+
+const clients = new Map(); // userId -> Baileys socket
+const qrCodes = new Map(); // userId -> latest QR string
+const openSockets = new Set(); // userIds whose socket is connected & ready
+const starting = new Map(); // userId -> pending start promise
+const retryCounts = new Map(); // userId -> reconnect attempts
+const manualStops = new Set(); // userIds being disconnected on purpose
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 //  Helpers
 const fmtN = (n) => "₦" + (n || 0).toLocaleString("en-NG");
@@ -19,7 +35,8 @@ const normalizePhone = (phone) => {
   return p.startsWith("0") ? "234" + p.slice(1) : p;
 };
 
-const getWaId = (phone) => normalizePhone(phone) + "@c.us";
+// Baileys format: 2348012345678@s.whatsapp.net
+const getWaId = (phone) => normalizePhone(phone) + "@s.whatsapp.net";
 
 //  Conversation Memory (in-memory, TTL 24h)
 const conversationMemory = new Map();
@@ -549,188 +566,300 @@ const handleStandardAutoReply = async (msg, userId) => {
   return reply;
 };
 
-export const initWhatsAppClient = async (userId) => {
-  if (clients.has(userId)) return clients.get(userId);
+//  Incoming message helpers (Baileys)
+const getMessageText = (m) => {
+  const message = m.message;
+  if (!message) return "";
+  const inner =
+    message.ephemeralMessage?.message ||
+    message.viewOnceMessage?.message ||
+    message.viewOnceMessageV2?.message ||
+    message;
+  return (
+    inner.conversation ||
+    inner.extendedTextMessage?.text ||
+    inner.imageMessage?.caption ||
+    inner.videoMessage?.caption ||
+    inner.buttonsResponseMessage?.selectedDisplayText ||
+    inner.listResponseMessage?.title ||
+    ""
+  );
+};
 
-  // Find Chrome executable dynamically
-  const { execSync } = await import("child_process");
-  let chromePath = process.env.PUPPETEER_EXECUTABLE_PATH;
-  if (!chromePath && process.platform !== "win32") {
+const jidToDigits = (jid = "") => jid.split("@")[0].split(":")[0];
+
+// Gets the customer's real phone number, even when WhatsApp hides it behind a "@lid" id
+const resolveSenderPhone = async (sock, m) => {
+  const jid = m.key.remoteJid;
+  if (isPnUser(jid)) return jidToDigits(jid);
+
+  const alt = m.key.remoteJidAlt;
+  if (alt && isPnUser(alt)) return jidToDigits(alt);
+
+  if (isLidUser(jid)) {
     try {
-      chromePath = execSync(
-        "which google-chrome-stable || which google-chrome || which chromium-browser || which chromium",
-      )
-        .toString()
-        .trim();
-    } catch {
-      // Fall back to puppeteer's own installed chrome
-      try {
-        const puppeteer = await import("puppeteer");
-        chromePath = puppeteer.default.executablePath();
-      } catch {
-        chromePath = "/usr/bin/chromium";
-      }
-    }
-  } else if (!chromePath) {
-    chromePath = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
+      const pn = await sock.signalRepository?.lidMapping?.getPNForLID(jid);
+      if (pn) return jidToDigits(pn);
+    } catch {}
   }
-  console.log(`Using Chrome at: ${chromePath}`);
+  return jidToDigits(jid);
+};
 
+const handleIncomingMessage = async (sock, userId, m) => {
   try {
-    const wwebjs = await import("whatsapp-web.js");
-    const Client = wwebjs.Client || wwebjs.default?.Client;
-    const LocalAuth = wwebjs.LocalAuth || wwebjs.default?.LocalAuth;
+    const remoteJid = m.key?.remoteJid || "";
 
-    if (!Client || !LocalAuth)
-      throw new Error("whatsapp-web.js exports not found");
+    // Ignore own messages, groups, status updates, channels and broadcasts
+    if (m.key?.fromMe) return;
+    if (
+      !remoteJid ||
+      remoteJid.endsWith("@g.us") ||
+      remoteJid.endsWith("@broadcast") ||
+      remoteJid.endsWith("@newsletter")
+    )
+      return;
 
-    const client = new Client({
-      authStrategy: new LocalAuth({ clientId: userId }),
-      puppeteer: {
-        args: [
-          "--no-sandbox",
-          "--disable-setuid-sandbox",
-          "--disable-dev-shm-usage",
-        ],
-        headless: true,
-        executablePath: chromePath,
-      },
-    });
+    const body = getMessageText(m);
+    if (!body) return; // stickers, voice notes etc. — nothing to auto-reply to
 
-    client.on("qr", (qr) => {
+    const settings = await WhatsAppSettings.findOne({ user: userId });
+    if (!settings?.connected) return;
+
+    const phone = await resolveSenderPhone(sock, m);
+
+    // Same shape the reply handlers used with whatsapp-web.js
+    const msg = {
+      body,
+      from: `${phone}@c.us`,
+      getContact: async () => ({ id: { user: phone }, number: phone }),
+      reply: (text) => sock.sendMessage(remoteJid, { text }, { quoted: m }),
+    };
+
+    let reply = null;
+
+    // Skip auto-reply for storefront order messages
+    const isStorefrontOrder =
+      msg.body?.includes("I'd like to order") ||
+      msg.body?.includes("I'd like to book") ||
+      msg.body?.includes("confirm availability");
+
+    if (!isStorefrontOrder && settings.autoReply) {
+      reply = await handleCommerceMessage(msg, userId, settings);
+    }
+
+    // If storefront order — notify owner via socket + database notification
+    if (isStorefrontOrder) {
+      try {
+        const { emitToUser } = await import("../config/socket.js");
+        emitToUser(userId.toString(), "new_order", {
+          from: msg.from,
+          body: msg.body,
+          time: new Date(),
+        });
+      } catch {}
+
+      // Save to notifications database
+      try {
+        const { createNotification } =
+          await import("../utils/createNotification.js");
+        const preview = msg.body?.slice(0, 80) || "New order received";
+        await createNotification({
+          userId,
+          type: "whatsapp",
+          title: "🛍️ New Store Order",
+          message: `New order from +${phone}: ${preview}...`,
+          link: "/dashboard/whatsapp",
+          meta: { phone, body: msg.body, time: new Date() },
+        });
+      } catch (e) {
+        console.error("Order notification failed:", e.message);
+      }
+      // Send confirmation to customer
+      const User = (await import("../models/User.js")).default;
+      const owner = await User.findById(userId).select("businessName");
+      const bizName = owner?.businessName || "Trackeet";
+      reply = `Hello! 👋 Thank you for your order!\n\n✅ We have received your order and will confirm availability shortly.\n\nWe'll get back to you as soon as possible.\n\n_${bizName}_`;
+    }
+
+    //  Standard auto-reply fallback
+    if (!reply && settings.autoReply) {
+      reply = await handleStandardAutoReply(msg, userId);
+    }
+
+    if (reply) {
+      await msg.reply(reply);
+      console.log(`✅ Auto-replied to ${msg.from}`);
+    }
+
+    //  Emit incoming message to dashboard
+    try {
+      const { emitToUser } = await import("../config/socket.js");
+      emitToUser(userId.toString(), "whatsapp_message", {
+        from: msg.from,
+        body: msg.body,
+        time: new Date(),
+        replied: !!reply,
+      });
+    } catch {}
+  } catch (err) {
+    console.error("Auto-reply error:", err.message);
+  }
+};
+
+//  Socket lifecycle
+const startSocket = async (userId) => {
+  const { state, saveCreds } = await useMongoAuthState(userId);
+
+  let version;
+  try {
+    ({ version } = await fetchLatestBaileysVersion());
+  } catch {
+    // Fall back to the version bundled with Baileys
+  }
+
+  const sock = makeWASocket({
+    ...(version && { version }),
+    auth: {
+      creds: state.creds,
+      keys: makeCacheableSignalKeyStore(state.keys, logger),
+    },
+    logger,
+    browser: Browsers.ubuntu("Chrome"),
+    markOnlineOnConnect: false,
+    syncFullHistory: false,
+    generateHighQualityLinkPreview: false,
+  });
+
+  clients.set(userId, sock);
+
+  sock.ev.on("creds.update", saveCreds);
+
+  sock.ev.on("connection.update", async (update) => {
+    const { connection, lastDisconnect, qr } = update;
+
+    if (qr) {
       qrCodes.set(userId, qr);
       console.log(`QR ready for user ${userId}`);
-    });
+    }
 
-    client.on("ready", async () => {
+    if (connection === "open") {
       console.log(`WhatsApp ready for user ${userId}`);
+      openSockets.add(userId);
       qrCodes.delete(userId);
-      await WhatsAppSettings.findOneAndUpdate(
-        { user: userId },
-        { connected: true },
-        { upsert: true },
-      );
-    });
-
-    client.on("disconnected", async (reason) => {
-      console.log(`WhatsApp disconnected for ${userId}: ${reason}`);
-      clients.delete(userId);
-      qrCodes.delete(userId);
-
+      retryCounts.delete(userId);
+      const phoneNumber = jidToDigits(sock.user?.id || "");
       try {
         await WhatsAppSettings.findOneAndUpdate(
           { user: userId },
-          { connected: false },
+          { connected: true, ...(phoneNumber && { phoneNumber }) },
+          { upsert: true },
         );
       } catch (e) {
         console.error("Settings update error:", e.message);
       }
+    }
 
-      // Don't auto-reconnect on LOGOUT — user intentionally disconnected
-      if (reason === "LOGOUT") {
+    if (connection === "close") {
+      openSockets.delete(userId);
+      if (clients.get(userId) === sock) clients.delete(userId);
+
+      // Owner clicked "Disconnect" — handled in disconnectWhatsApp
+      if (manualStops.has(userId)) {
+        manualStops.delete(userId);
+        return;
+      }
+
+      const code = lastDisconnect?.error?.output?.statusCode;
+      console.log(`WhatsApp closed for ${userId} (code ${code})`);
+
+      // Logged out from the phone — wipe session, don't reconnect
+      if (code === DisconnectReason.loggedOut) {
+        qrCodes.delete(userId);
+        retryCounts.delete(userId);
+        await clearMongoAuthState(userId).catch(() => {});
+        await WhatsAppSettings.findOneAndUpdate(
+          { user: userId },
+          { connected: false },
+        ).catch(() => {});
         console.log(`User ${userId} logged out — not auto-reconnecting`);
         return;
       }
 
-      // Auto reconnect after 10 seconds for other disconnection reasons
-      setTimeout(async () => {
-        console.log(`Auto-reconnecting WhatsApp for ${userId}...`);
-        await initWhatsAppClient(userId);
-      }, 10000);
-    });
-
-    //  Message handler
-    client.on("message", async (msg) => {
-      try {
-        // Ignore group messages
-        if (msg.from.includes("@g.us")) return;
-
-        const settings = await WhatsAppSettings.findOne({ user: userId });
-        if (!settings?.connected) return;
-
-        // Skip if message is from the business owner themselves
-        const info = await client.info;
-        if (msg.from === info?.wid?._serialized) return;
-
-        let reply = null;
-
-        // Skip auto-reply for storefront order messages
-        const isStorefrontOrder =
-          msg.body?.includes("I'd like to order") ||
-          msg.body?.includes("I'd like to book") ||
-          msg.body?.includes("confirm availability");
-
-        if (!isStorefrontOrder && settings.autoReply) {
-          reply = await handleCommerceMessage(msg, userId, settings);
-        }
-
-        // If storefront order — notify owner via socket + database notification
-        if (isStorefrontOrder) {
-          try {
-            const { emitToUser } = await import("../config/socket.js");
-            emitToUser(userId.toString(), "new_order", {
-              from: msg.from,
-              body: msg.body,
-              time: new Date(),
-            });
-          } catch {}
-
-          // Save to notifications database
-          try {
-            const { createNotification } =
-              await import("../utils/createNotification.js");
-            const phone = msg.from.replace("@c.us", "").replace("@lid", "");
-            const preview = msg.body?.slice(0, 80) || "New order received";
-            await createNotification({
-              userId,
-              type: "whatsapp",
-              title: "🛍️ New Store Order",
-              message: `New order from +${phone}: ${preview}...`,
-              link: "/dashboard/whatsapp",
-              meta: { phone, body: msg.body, time: new Date() },
-            });
-          } catch (e) {
-            console.error("Order notification failed:", e.message);
-          }
-          // Send confirmation to customer
-          const User = (await import("../models/User.js")).default;
-          const owner = await User.findById(userId).select("businessName");
-          const bizName = owner?.businessName || "Trackeet";
-          reply = `Hello! 👋 Thank you for your order!\n\n✅ We have received your order and will confirm availability shortly.\n\nWe'll get back to you as soon as possible.\n\n_${bizName}_`;
-        }
-
-        //  Standard auto-reply fallback
-        if (!reply && settings.autoReply) {
-          reply = await handleStandardAutoReply(msg, userId);
-        }
-
-        if (reply) {
-          await msg.reply(reply);
-          console.log(`✅ Auto-replied to ${msg.from}`);
-        }
-
-        //  Emit incoming message to dashboard
-        try {
-          const { emitToUser } = await import("../config/socket.js");
-          emitToUser(userId.toString(), "whatsapp_message", {
-            from: msg.from,
-            body: msg.body,
-            time: new Date(),
-            replied: !!reply,
-          });
-        } catch {}
-      } catch (err) {
-        console.error("Auto-reply error:", err.message);
+      // Same WhatsApp session opened on another server (e.g. old droplet still running)
+      if (code === DisconnectReason.connectionReplaced) {
+        console.log(
+          `WhatsApp session for ${userId} was opened elsewhere — not reconnecting`,
+        );
+        return;
       }
-    });
 
-    await client.initialize();
-    clients.set(userId, client);
-    return client;
-  } catch (err) {
-    console.error("WhatsApp init error:", err.message);
-    return null;
+      // QR shown but never scanned — stop until the owner asks for a new QR
+      if (!state.creds.me) {
+        qrCodes.delete(userId);
+        retryCounts.delete(userId);
+        console.log(`QR not scanned for ${userId} — stopped`);
+        return;
+      }
+
+      // Any other drop: reconnect with backoff (restartRequired is normal right after scanning)
+      const attempt = (retryCounts.get(userId) || 0) + 1;
+      retryCounts.set(userId, attempt);
+      const delay =
+        code === DisconnectReason.restartRequired
+          ? 1000
+          : Math.min(60000, 3000 * attempt);
+      console.log(`Reconnecting WhatsApp for ${userId} in ${delay / 1000}s...`);
+      setTimeout(() => {
+        initWhatsAppClient(userId).catch((e) =>
+          console.error("WhatsApp reconnect error:", e.message),
+        );
+      }, delay);
+    }
+  });
+
+  sock.ev.on("messages.upsert", async ({ messages, type }) => {
+    if (type !== "notify") return;
+    for (const m of messages) {
+      await handleIncomingMessage(sock, userId, m);
+    }
+  });
+
+  return sock;
+};
+
+export const initWhatsAppClient = async (userId) => {
+  userId = userId.toString();
+  if (clients.has(userId)) return clients.get(userId);
+  if (starting.has(userId)) return starting.get(userId);
+
+  const pending = startSocket(userId)
+    .catch((err) => {
+      console.error("WhatsApp init error:", err.message);
+      return null;
+    })
+    .finally(() => starting.delete(userId));
+
+  starting.set(userId, pending);
+  return pending;
+};
+
+// Waits until the business's WhatsApp is connected, starting it if needed
+const getReadySocket = async (userId) => {
+  userId = userId.toString();
+
+  if (!clients.has(userId)) {
+    const settings = await WhatsAppSettings.findOne({ user: userId });
+    if (!settings?.connected) throw new Error("WhatsApp not connected");
+    await initWhatsAppClient(userId);
   }
+
+  for (let i = 0; i < 30; i++) {
+    if (openSockets.has(userId) && clients.has(userId)) {
+      return clients.get(userId);
+    }
+    await sleep(500);
+  }
+  throw new Error("WhatsApp client not ready");
 };
 
 export const getWhatsAppStatus = async (userId) => {
@@ -743,10 +872,6 @@ export const getWhatsAppStatus = async (userId) => {
 
 export const restoreWhatsAppSessions = async () => {
   try {
-    // Kill any stale Chrome processes first
-    await killChrome();
-    await new Promise((r) => setTimeout(r, 3000));
-
     const settings = await WhatsAppSettings.find({ connected: true });
     console.log(`Restoring ${settings.length} WhatsApp session(s)...`);
 
@@ -754,14 +879,9 @@ export const restoreWhatsAppSessions = async () => {
       try {
         await initWhatsAppClient(s.user.toString());
         // Small delay between multiple sessions
-        await new Promise((r) => setTimeout(r, 2000));
+        await sleep(2000);
       } catch (e) {
         console.error(`Failed to restore session for ${s.user}:`, e.message);
-        // Mark as disconnected if restore fails
-        await WhatsAppSettings.findOneAndUpdate(
-          { user: s.user },
-          { connected: false },
-        );
       }
     }
   } catch (err) {
@@ -770,44 +890,25 @@ export const restoreWhatsAppSessions = async () => {
 };
 
 export const getWhatsAppQR = async (userId) => {
+  userId = userId.toString();
+  if (openSockets.has(userId)) return null; // already connected
+
   if (!clients.has(userId)) await initWhatsAppClient(userId);
+
   for (let i = 0; i < 30; i++) {
     if (qrCodes.has(userId)) {
       const QRCode = (await import("qrcode")).default;
       return await QRCode.toDataURL(qrCodes.get(userId));
     }
-    await new Promise((r) => setTimeout(r, 500));
+    if (openSockets.has(userId)) return null;
+    await sleep(500);
   }
   return null;
 };
 
 export const sendRawWhatsAppMessage = async (userId, phone, message) => {
-  let client = clients.get(userId);
-  if (!client) throw new Error("Client not ready");
-
-  const waPhone = getWaId(phone);
-
-  try {
-    await client.sendMessage(waPhone, message);
-  } catch (err) {
-    if (
-      err.message.includes("detached Frame") ||
-      err.message.includes("Target closed")
-    ) {
-      console.log("Detached frame — reinitializing...");
-      clients.delete(userId);
-      await initWhatsAppClient(userId);
-      for (let i = 0; i < 30; i++) {
-        if (clients.has(userId)) break;
-        await new Promise((r) => setTimeout(r, 500));
-      }
-      client = clients.get(userId);
-      if (!client) throw new Error("Client failed to reinitialize");
-      await client.sendMessage(waPhone, message);
-    } else {
-      throw err;
-    }
-  }
+  const sock = await getReadySocket(userId);
+  await sock.sendMessage(getWaId(phone), { text: message });
 };
 
 //  Human Handoff — owner takes over
@@ -822,16 +923,26 @@ export const releaseConversation = (userId, phone) => {
 };
 
 export const disconnectWhatsApp = async (userId) => {
-  const client = clients.get(userId);
+  userId = userId.toString();
+  const sock = clients.get(userId);
   clients.delete(userId);
   qrCodes.delete(userId);
-  if (client) {
+  openSockets.delete(userId);
+  retryCounts.delete(userId);
+
+  if (sock) {
+    manualStops.add(userId);
     try {
-      await client.destroy();
+      await sock.logout(); // unlinks this device from the owner's WhatsApp
     } catch (e) {
-      console.log("Destroy error ignored:", e.message);
+      console.log("Logout error ignored:", e.message);
+      try {
+        await sock.end(undefined);
+      } catch {}
     }
   }
+
+  await clearMongoAuthState(userId).catch(() => {});
   await WhatsAppSettings.findOneAndUpdate(
     { user: userId },
     { connected: false },
@@ -847,17 +958,7 @@ export const sendWhatsAppMessage = async ({
   const settings = await WhatsAppSettings.findOne({ user: userId });
   if (!settings?.connected) throw new Error("WhatsApp not connected");
 
-  if (!clients.has(userId.toString())) {
-    console.log("Client not in memory, re-initializing...");
-    await initWhatsAppClient(userId.toString());
-    for (let i = 0; i < 30; i++) {
-      if (clients.has(userId.toString())) break;
-      await new Promise((r) => setTimeout(r, 500));
-    }
-  }
-
-  let client = clients.get(userId.toString());
-  if (!client) throw new Error("WhatsApp client not ready");
+  const sock = await getReadySocket(userId);
 
   const fmt = (n) => "\u20a6" + (n || 0).toLocaleString("en-NG");
   const customer = invoice.customer;
@@ -949,33 +1050,7 @@ export const sendWhatsAppMessage = async ({
       `_${businessName} · gettrackeet.com_`;
   }
 
-  try {
-    await client.sendMessage(waPhone, msg);
-  } catch (err) {
-    if (
-      err.message.includes("detached Frame") ||
-      err.message.includes("Target closed")
-    ) {
-      console.log(
-        "Detached frame detected — reinitializing WhatsApp client...",
-      );
-      clients.delete(userId.toString());
-      qrCodes.delete(userId.toString());
-      await killChrome();
-      await new Promise((r) => setTimeout(r, 3000));
-      await initWhatsAppClient(userId.toString());
-      for (let i = 0; i < 30; i++) {
-        if (clients.has(userId.toString())) break;
-        await new Promise((r) => setTimeout(r, 500));
-      }
-      client = clients.get(userId.toString());
-      if (!client) throw new Error("WhatsApp client failed to reinitialize");
-      await client.sendMessage(waPhone, msg);
-      console.log("✅ Resent after reinitialization");
-    } else {
-      throw err;
-    }
-  }
+  await sock.sendMessage(waPhone, { text: msg });
 
   await WhatsAppLog.create({
     user: userId,
@@ -988,65 +1063,17 @@ export const sendWhatsAppMessage = async ({
 };
 
 export const sendWhatsAppImage = async (userId, phone, imageUrl, caption) => {
-  if (!clients.has(userId)) {
-    await initWhatsAppClient(userId);
-    for (let i = 0; i < 30; i++) {
-      if (clients.has(userId)) break;
-      await new Promise((r) => setTimeout(r, 500));
-    }
-  }
-
-  if (!clients.get(userId)) throw new Error("Client not ready");
-
+  const sock = await getReadySocket(userId);
   const waPhone = getWaId(phone);
 
-  const trySend = async () => {
-    const currentClient = clients.get(userId);
-    if (!currentClient) throw new Error("Client not ready");
-    const wwebjs = await import("whatsapp-web.js");
-    const MessageMedia = wwebjs.MessageMedia || wwebjs.default?.MessageMedia;
-    if (!MessageMedia) throw new Error("MessageMedia not found");
-    const media = await MessageMedia.fromUrl(imageUrl, { unsafeMime: true });
-    await currentClient.sendMessage(waPhone, media, { caption });
-  };
-
-  const trySendText = async () => {
-    const currentClient = clients.get(userId);
-    if (currentClient) {
-      await currentClient.sendMessage(
-        waPhone,
-        `${caption}\n\n📷 View photo: ${imageUrl}`,
-      );
-    }
-  };
-
   try {
-    await trySend();
+    await sock.sendMessage(waPhone, { image: { url: imageUrl }, caption });
     console.log(`✅ Image sent to ${phone}`);
   } catch (err) {
-    if (
-      err.message.includes("detached Frame") ||
-      err.message.includes("Target closed")
-    ) {
-      console.log("Detached frame in image send — reinitializing...");
-      clients.delete(userId);
-      qrCodes.delete(userId);
-      await killChrome();
-      await new Promise((r) => setTimeout(r, 3000));
-      await initWhatsAppClient(userId);
-      for (let i = 0; i < 30; i++) {
-        if (clients.has(userId)) break;
-        await new Promise((r) => setTimeout(r, 500));
-      }
-      try {
-        await trySend();
-        console.log(`✅ Image resent after reinitialization`);
-      } catch {
-        await trySendText();
-      }
-    } else {
-      console.error("Image send failed:", err.message);
-      await trySendText();
-    }
+    console.error("Image send failed:", err.message);
+    // Fallback: send the caption with the photo link
+    await sock.sendMessage(waPhone, {
+      text: `${caption}\n\n📷 View photo: ${imageUrl}`,
+    });
   }
 };

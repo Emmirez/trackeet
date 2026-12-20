@@ -16,6 +16,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import useAuthStore from "../../store/authStore.js";
 import { adminAPI } from "../../services/api.js";
 import toast from "react-hot-toast";
+import AdminChangePassword from "../../components/AdminChangePassword.jsx";
 
 export default function AdminSettingsPage() {
   const { user } = useAuthStore();
@@ -180,7 +181,9 @@ export default function AdminSettingsPage() {
           </div>
         ))}
       </div>
-
+    
+      {/* Change password */}
+      <AdminChangePassword />
       {/* Platform controls */}
       <div
         className={`card space-y-4 ${!isSuperAdmin ? "opacity-50 pointer-events-none" : ""}`}
