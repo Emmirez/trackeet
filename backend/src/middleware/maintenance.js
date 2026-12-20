@@ -3,6 +3,7 @@ import PlatformSettings from "../models/PlatformSettings.js";
 export const maintenanceCheck = async (req, res, next) => {
   // Skip for admin routes and auth routes
   if (
+    req.path.startsWith("/api/health") ||
     req.path.startsWith("/api/admin") ||
     req.path.startsWith("/api/auth/login") ||
     req.path.startsWith("/api/auth/forgot") ||
