@@ -100,7 +100,14 @@ const BOTTOM_NAV = [
 export default function DashboardLayout() {
   const { user, logout, refreshUser } = useAuthStore();
   const { isDark, toggle } = useThemeStore();
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  
+  // Stop the page behind from scrolling while the mobile menu is open
+  useEffect(() => {
+    document.body.style.overflow = sidebarOpen ? "hidden" : "";
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [sidebarOpen]);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
@@ -217,7 +224,7 @@ export default function DashboardLayout() {
         </div>
 
         {/* Nav links */}
-        <nav className="flex-1 px-3 py-2 space-y-0.5 overflow-y-auto">
+                <nav className="flex-1 px-3 py-2 space-y-0.5 overflow-y-auto overscroll-contain">
           {NAV.map((item) =>
             item.type === "group" ? (
               <p

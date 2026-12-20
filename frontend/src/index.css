@@ -155,7 +155,7 @@ input, select, textarea {
 
   /* ── Navigation ── */
   .sidebar {
-    @apply fixed left-0 top-0 h-full w-64 bg-white dark:bg-surface border-r border-dark-200 dark:border-gray-700/40 z-30 flex flex-col transition-transform duration-300;
+     @apply fixed left-0 inset-y-0 w-64 bg-white dark:bg-surface border-r border-dark-200 dark:border-gray-700/40 z-30 flex flex-col transition-transform duration-300;  
   }
   .sidebar-link {
     @apply flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-dark-500
