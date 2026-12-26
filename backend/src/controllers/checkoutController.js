@@ -210,9 +210,9 @@ export const initializeCheckout = asyncHandler(async (req, res) => {
     orderItems.push({
       product: p._id,
       name: p.name,
-      price: p.price,
+      price: Math.round(p.price),
       quantity: qty,
-      total: p.price * qty,
+      total: Math.round(p.price) * qty,
       image: p.images?.[0],
       attributes: variants,
     });

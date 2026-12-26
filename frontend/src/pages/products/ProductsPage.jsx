@@ -886,8 +886,8 @@ export default function ProductsPage() {
       return toast.error("Valid price required");
     const data = {
       ...form,
-      price: parseFloat(form.price),
-      comparePrice: form.comparePrice ? parseFloat(form.comparePrice) : null,
+      price: Math.round(parseFloat(form.price)),
+      comparePrice: form.comparePrice ? Math.round(parseFloat(form.comparePrice)) : null,
       stockCount: form.stockCount ? parseInt(form.stockCount) : null,
       tags: form.tags
         .split(",")
@@ -1666,11 +1666,14 @@ export default function ProductsPage() {
                   <label className="label">{config.priceLabel} *</label>
                   <input
                     type="number"
+                    min="0"
+                    step="1"
+                    inputMode="numeric"
                     value={form.price}
                     onChange={(e) =>
-                      setForm((f) => ({ ...f, price: e.target.value }))
+                      setForm((f) => ({ ...f, price: e.target.value.replace(/\D/g, "") }))
                     }
-                    placeholder="0.00"
+                    placeholder="0"
                     className="input"
                   />
                 </div>
@@ -1679,8 +1682,11 @@ export default function ProductsPage() {
                   <input
                     type="number"
                     value={form.comparePrice}
+                    min="0"
+                    step="1"
+                    inputMode="numeric"
                     onChange={(e) =>
-                      setForm((f) => ({ ...f, comparePrice: e.target.value }))
+                      setForm((f) => ({ ...f, comparePrice: e.target.value.replace(/\D/g, "") }))
                     }
                     placeholder="For discount"
                     className="input"

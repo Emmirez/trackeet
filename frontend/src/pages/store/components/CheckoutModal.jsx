@@ -252,6 +252,15 @@ export default function CheckoutModal({ storeName, store, options, session, onCl
             <p className="text-sm text-red-500 text-center">{quote.error}</p>
           )}
 
+          <div className="flex items-start gap-2 bg-amber-50 border border-amber-200 rounded-2xl p-3">
+            <span className="text-base leading-none">🏦</span>
+            <p className="text-xs text-amber-900 leading-relaxed">
+              <b>Paying by bank transfer?</b> Send <b>exactly {fmtN(total)}</b> (not more, not less) to the account
+              Paystack shows you, within 30 minutes. A different amount or a late transfer won't complete your order
+              and will be refunded to you automatically.
+            </p>
+          </div>
+
           <button
             onClick={handlePay}
             disabled={paying || (quote.error && !!state) || (method === "delivery" && !state)}

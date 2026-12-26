@@ -75,7 +75,7 @@ export default function OrderStatusPage() {
               <p className="text-sm text-gray-500 mt-1">
                 {data.paid
                   ? `Thank you, ${order.customerName?.split(" ")[0]}! Your receipt has been sent to your WhatsApp.`
-                  : "If you completed payment, it may take a minute. Refresh this page shortly, or go back and try again."}
+                  : "If you completed payment, it may take a minute — refresh this page shortly. Paid by transfer? It only goes through if you sent the exact amount within 30 minutes; otherwise Paystack refunds it to you automatically."}
               </p>
               <p className="text-xs font-bold text-purple-600 mt-2">Order {order.orderNumber}</p>
             </div>

@@ -5,8 +5,12 @@ const productSchema = new mongoose.Schema(
     user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
     name: { type: String, required: true, trim: true },
     description: { type: String },
-    price: { type: Number, required: true, min: 0 },
-    comparePrice: { type: Number }, // original price for showing discount
+    // Prices are always whole naira (₦2,500.50 → ₦2,501)
+    price: { type: Number, required: true, min: 0, set: (v) => (v == null || v === "" ? v : Math.round(v)) },
+    comparePrice: {
+      type: Number,
+      set: (v) => (v == null || v === "" ? v : Math.round(v)),
+    }, // original price for showing discount
     category: { type: String },
     images: [{ type: String }], // Cloudinary URLs
     inStock: { type: Boolean, default: true },
