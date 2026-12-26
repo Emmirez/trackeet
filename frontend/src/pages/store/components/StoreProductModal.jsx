@@ -4,6 +4,7 @@ import { optimizeImg } from "../../../utils/image.js";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { reviewAPI } from "../../../services/api.js";
 import toast from "react-hot-toast";
+import { useCheckout } from "./CheckoutContext.jsx";
 
 const fmtN = (n) => "₦" + (n || 0).toLocaleString("en-NG");
 
@@ -205,6 +206,7 @@ export default function StoreProductModal({
   const [reviewRating, setReviewRating] = useState(0);
   const [reviewComment, setReviewComment] = useState("");
   const [selectedVariants, setSelectedVariants] = useState({});
+  const { enabled: payEnabled, openCheckout } = useCheckout();
 
   useEffect(() => {
     setSelectedVariants({});
@@ -570,6 +572,33 @@ export default function StoreProductModal({
                   🛒 Add to Cart
                 </button>
               )}
+
+              
+              {/* Pay online with Paystack — product categories only */}
+              {payEnabled &&
+                !["beauty", "home_services", "printing", "freelance", "pos"].includes(category) && (
+                  <button
+                    onClick={() => {
+                      const missing = (product.variants || []).find(
+                        (v) => v.options?.length && !selectedVariants[v.name],
+                      );
+                      if (missing) return toast.error(`Please choose a ${missing.name}`);
+                      openCheckout([
+                        {
+                          productId: product._id,
+                          name: product.name,
+                          price: product.price,
+                          quantity,
+                          image: product.images?.[0],
+                          variants: selectedVariants,
+                        },
+                      ]);
+                    }}
+                    className="w-full flex items-center justify-center gap-2 bg-gray-900 hover:bg-black text-white py-3.5 rounded-2xl font-bold text-base transition-colors"
+                  >
+                    💳 Buy now — Pay online
+                  </button>
+                )}
 
               {/* Order via WhatsApp — all categories */}
               <button

@@ -34,6 +34,7 @@ import {
   Mail,
   Gift,
   Tag,
+  Package,
 } from "lucide-react";
 import useAuthStore from "../store/authStore.js";
 import useThemeStore from "../store/themeStore.js";
@@ -61,6 +62,7 @@ const NAV = [
 
   { type: "group", label: "Store" },
   { to: "/dashboard/products", icon: Store, label: "Products" },
+  { to: "/dashboard/orders", icon: Package, label: "Orders" },
   { to: "/dashboard/reviews", icon: Star, label: "Reviews" },
   { to: "/dashboard/banners", icon: Megaphone, label: "Banners" },
   { to: "/dashboard/newsletter", icon: Mail, label: "Newsletter" },

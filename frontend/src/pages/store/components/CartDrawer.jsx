@@ -9,6 +9,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { useCart } from "../../../context/CartContext.jsx";
+import { useCheckout } from "./CheckoutContext.jsx";
 import { useState } from "react";
 import { optimizeImg } from "../../../utils/image.js";
 import axios from "axios";
@@ -30,6 +31,7 @@ export default function CartDrawer({
     totalPrice,
     clearCart,
   } = useCart();
+  const { enabled: payEnabled, openCheckout } = useCheckout();  
 
   const [couponCode, setCouponCode] = useState("");
   const [couponLoading, setCouponLoading] = useState(false);
@@ -270,6 +272,32 @@ export default function CartDrawer({
                 </p>
               </div>
             </div>
+
+              {payEnabled && (
+              <button
+                onClick={() => {
+                  openCheckout(
+                    items.map((i) => ({
+                      productId: i._id,
+                      name: i.name,
+                      price: i.price,
+                      quantity: i.quantity,
+                      image: i.images?.[0],
+                      variants: {},
+                    })),
+                    {
+                      couponCode: appliedCoupon?.code || null,
+                      couponDiscount: appliedCoupon?.discountAmount || 0,
+                      fromCart: true,
+                    },
+                  );
+                  onClose();
+                }}
+                className="w-full flex items-center justify-center gap-2 bg-purple-600 hover:bg-purple-700 text-white py-4 rounded-2xl font-bold text-base transition-colors shadow-lg"
+              >
+                💳 Pay online — {fmtN(finalTotal)} + delivery
+              </button>
+            )}
 
             <button
               onClick={() => {

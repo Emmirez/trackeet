@@ -1,0 +1,286 @@
+import axios from "axios";
+import Order from "../models/Order.js";
+import Product from "../models/Product.js";
+import User from "../models/User.js";
+import StoreCoupon from "../models/StoreCoupon.js";
+import WhatsAppSettings from "../models/WhatsAppSettings.js";
+import { createNotification } from "../utils/createNotification.js";
+
+export const PLATFORM_FEE_RATE = 0.01; // Free plan: 1% per sale
+export const PAID_PLAN_FEE_RATE = 0.005; // Starter, Business, Enterprise: 0.5%
+export const platformFeeRate = (plan) =>
+  !plan || plan === "free" ? PLATFORM_FEE_RATE : PAID_PLAN_FEE_RATE;
+
+const paystack = axios.create({
+  baseURL: "https://api.paystack.co",
+  timeout: 20000,
+});
+paystack.interceptors.request.use((config) => {
+  config.headers.Authorization = `Bearer ${process.env.PAYSTACK_SECRET_KEY}`;
+  return config;
+});
+
+export const fmtN = (n) => "₦" + Math.round(n || 0).toLocaleString("en-NG");
+
+export const normalizePhone = (phone = "") => {
+  const d = String(phone).replace(/\D/g, "");
+  if (d.startsWith("234")) return d;
+  if (d.startsWith("0")) return "234" + d.slice(1);
+  return d;
+};
+
+//  Paystack fee passed to the customer
+// Local: 1.5% + ₦100 (₦100 waived under ₦2,500), capped at ₦2,000
+export const passPaystackFee = (amount) => {
+  const rate = 0.015;
+  const cap = 2000;
+  const gross = (flat) => Math.ceil((amount + flat) / (1 - rate));
+  let total = gross(0);
+  if (total >= 2500) total = gross(100);
+  if (total - amount > cap) total = amount + cap;
+  return { total, fee: total - amount };
+};
+
+//  Delivery fee for a checkout
+export const deliveryQuote = (settings, delivery = {}, subtotal = 0) => {
+  const { method, state, zone } = delivery;
+
+  if (method === "pickup") {
+    if (!settings.pickupEnabled) throw new Error("Pickup is not available for this store");
+    return { fee: 0, label: "Pickup (free)" };
+  }
+
+  if (!settings.deliveryEnabled) throw new Error("Delivery is not available for this store");
+  if (!state) throw new Error("Please select your state");
+
+  let fee;
+  let label;
+  if (settings.storeState && state === settings.storeState) {
+    if (zone === "same_city") {
+      fee = settings.sameCityFee;
+      label = `Delivery within ${settings.storeCity || state}`;
+    } else {
+      fee = settings.sameStateFee;
+      label = `Delivery to another city in ${state}`;
+    }
+  } else {
+    if (!settings.deliverOtherStates) {
+      throw new Error(`This store only delivers within ${settings.storeState}`);
+    }
+    const custom = (settings.stateFees || []).find((s) => s.state === state);
+    fee = custom ? custom.fee : settings.otherStatesFee;
+    label = `Delivery to ${state}`;
+  }
+
+  if (settings.freeDeliveryAbove && subtotal >= settings.freeDeliveryAbove) {
+    return { fee: 0, label: `${label} (free)` };
+  }
+  return { fee: Math.max(0, Number(fee) || 0), label };
+};
+
+//  Coupon check (same rules as the storefront coupon box)
+export const applyCoupon = async (userId, code, subtotal) => {
+  if (!code?.trim()) return { discount: 0, couponCode: null };
+  const coupon = await StoreCoupon.findOne({
+    user: userId,
+    code: code.toUpperCase().trim(),
+    isActive: true,
+  });
+  if (!coupon) throw new Error("Invalid coupon code");
+  if (coupon.expiresAt && new Date() > coupon.expiresAt) throw new Error("This coupon has expired");
+  if (coupon.maxUses && coupon.usedCount >= coupon.maxUses) {
+    throw new Error("This coupon has reached its usage limit");
+  }
+  if (subtotal < coupon.minOrderAmount) {
+    throw new Error(`Minimum order for this coupon is ${fmtN(coupon.minOrderAmount)}`);
+  }
+  const discount =
+    coupon.discountType === "percent"
+      ? Math.round((subtotal * coupon.discountValue) / 100)
+      : Math.min(coupon.discountValue, subtotal);
+  return { discount, couponCode: coupon.code };
+};
+
+//  Paystack API helpers
+let bankCache = { at: 0, banks: [] };
+export const listBanks = async () => {
+  if (Date.now() - bankCache.at < 24 * 60 * 60 * 1000 && bankCache.banks.length) {
+    return bankCache.banks;
+  }
+  const { data } = await paystack.get("/bank", { params: { country: "nigeria", perPage: 200 } });
+  const seen = new Set();
+  const banks = (data.data || [])
+    .filter((b) => b.active !== false && !seen.has(b.code) && seen.add(b.code))
+    .map((b) => ({ name: b.name, code: b.code }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  bankCache = { at: Date.now(), banks };
+  return banks;
+};
+
+export const resolveAccount = async (accountNumber, bankCode) => {
+  const { data } = await paystack.get("/bank/resolve", {
+    params: { account_number: accountNumber, bank_code: bankCode },
+  });
+  return data.data?.account_name;
+};
+
+export const upsertSubaccount = async ({ existingCode, businessName, bankCode, accountNumber }) => {
+  const body = {
+    business_name: businessName,
+    settlement_bank: bankCode,
+    account_number: accountNumber,
+    // Required by Paystack; each checkout overrides it with transaction_charge
+    percentage_charge: PLATFORM_FEE_RATE * 100,
+  };
+  if (existingCode) {
+    const { data } = await paystack.put(`/subaccount/${existingCode}`, body);
+    return data.data?.subaccount_code || existingCode;
+  }
+  const { data } = await paystack.post("/subaccount", body);
+  return data.data.subaccount_code;
+};
+
+export const initializeTransaction = async (payload) => {
+  const { data } = await paystack.post("/transaction/initialize", payload);
+  return data.data; // { authorization_url, access_code, reference }
+};
+
+export const verifyTransaction = async (reference) => {
+  const { data } = await paystack.get(`/transaction/verify/${encodeURIComponent(reference)}`);
+  return data.data;
+};
+
+//  Customer + owner WhatsApp messages (best effort)
+const sendWhatsApp = async (userId, phone, message) => {
+  try {
+    const { sendRawWhatsAppMessage } = await import("./whatsappService.js");
+    await sendRawWhatsAppMessage(userId, phone, message);
+  } catch (e) {
+    console.log("Checkout WhatsApp message skipped:", e.message);
+  }
+};
+
+const itemsText = (order) =>
+  order.items
+    .map((i) => {
+      const opts = i.attributes && Object.keys(i.attributes).length
+        ? ` (${Object.entries(i.attributes).map(([k, v]) => `${k}: ${v}`).join(", ")})`
+        : "";
+      return `• ${i.name}${opts} x${i.quantity} — ${fmtN(i.total)}`;
+    })
+    .join("\n");
+
+export const STATUS_MESSAGES = {
+  processing: (o, biz) => `🔄 Your order *${o.orderNumber}* from ${biz} is being prepared.`,
+  ready: (o, biz, addr) =>
+    `✅ Your order *${o.orderNumber}* is ready for pickup!${addr ? `\n📍 ${addr}` : ""}\n\n_${biz}_`,
+  shipped: (o, biz) => `🚚 Your order *${o.orderNumber}* from ${biz} is on the way!`,
+  delivered: (o, biz) => `📦 Your order *${o.orderNumber}* has been delivered. Thank you for shopping with ${biz}! 💜`,
+  cancelled: (o, biz) =>
+    `❌ Your order *${o.orderNumber}* from ${biz} was cancelled. Please contact us if you have any questions.`,
+};
+
+export const notifyCustomerStatus = async (order, status) => {
+  const owner = await User.findById(order.user).select("businessName firstName lastName");
+  const biz = owner?.businessName || `${owner?.firstName || ""} ${owner?.lastName || ""}`.trim() || "the store";
+  const fn = STATUS_MESSAGES[status];
+  if (!fn) return;
+  let addr = "";
+  if (status === "ready") {
+    const CheckoutSettings = (await import("../models/CheckoutSettings.js")).default;
+    const s = await CheckoutSettings.findOne({ user: order.user }).select("pickupAddress");
+    addr = s?.pickupAddress || "";
+  }
+  await sendWhatsApp(order.user, order.customerPhone, fn(order, biz, addr));
+};
+
+//  Mark a store order as paid (safe to call many times — runs once)
+export const markOrderPaid = async (reference) => {
+  const existing = await Order.findOne({ paystackRef: reference });
+  if (!existing) return null;
+  if (existing.paymentStatus === "paid") return existing;
+
+  const tx = await verifyTransaction(reference);
+  const expectedKobo = Math.round((existing.grandTotal || 0) * 100);
+  if (tx.status !== "success" || Number(tx.amount) < expectedKobo) {
+    return existing; // not paid (or wrong amount) — leave as pending
+  }
+
+  // Atomic: only the first caller flips it to paid
+  const order = await Order.findOneAndUpdate(
+    { _id: existing._id, paymentStatus: { $ne: "paid" } },
+    {
+      $set: {
+        paymentStatus: "paid",
+        amountPaid: existing.totalAmount,
+        balance: 0,
+        status: "confirmed",
+        paymentDate: new Date(),
+      },
+    },
+    { new: true },
+  );
+  if (!order) return Order.findById(existing._id); // already processed elsewhere
+
+  // Stock + order counts
+  for (const item of order.items) {
+    if (!item.product) continue;
+    await Product.updateOne({ _id: item.product }, { $inc: { orderCount: item.quantity } });
+    await Product.updateOne(
+      { _id: item.product, stockCount: { $ne: null } },
+      { $inc: { stockCount: -item.quantity } },
+    );
+  }
+  await Product.updateMany(
+    { _id: { $in: order.items.map((i) => i.product).filter(Boolean) }, stockCount: { $ne: null, $lte: 0 } },
+    { $set: { stockCount: 0, inStock: false } },
+  );
+
+  if (order.couponCode) {
+    await StoreCoupon.updateOne({ user: order.user, code: order.couponCode }, { $inc: { usedCount: 1 } });
+  }
+
+  // Notify owner: dashboard + WhatsApp (to their own linked number)
+  const owner = await User.findById(order.user).select("businessName firstName");
+  const biz = owner?.businessName || owner?.firstName || "your store";
+  try {
+    await createNotification({
+      userId: order.user,
+      type: "payment",
+      title: "🛍️ New paid order",
+      message: `${order.customerName} paid ${fmtN(order.grandTotal)} for order ${order.orderNumber}`,
+      link: "/dashboard/orders",
+      meta: { orderId: order._id, reference },
+    });
+  } catch (e) {
+    console.error("Order notification failed:", e.message);
+  }
+
+  const deliveryLine =
+    order.deliveryMethod === "pickup"
+      ? "📍 *Pickup*"
+      : `🚚 *Delivery:* ${order.deliveryAddress}${order.deliveryState ? `, ${order.deliveryState}` : ""}`;
+
+  const wa = await WhatsAppSettings.findOne({ user: order.user }).select("connected phoneNumber");
+  if (wa?.connected && wa.phoneNumber) {
+    await sendWhatsApp(
+      order.user,
+      wa.phoneNumber,
+      `🛍️ *New paid order — ${order.orderNumber}*\n\n${itemsText(order)}\n\n` +
+        `👤 ${order.customerName} (+${order.customerPhone})\n${deliveryLine}\n` +
+        `💰 You receive: *${fmtN(order.vendorAmount)}*\n\nManage it in your Trackeet dashboard → Orders.`,
+    );
+  }
+
+  // Receipt to customer
+  await sendWhatsApp(
+    order.user,
+    order.customerPhone,
+    `✅ *Payment received — thank you!*\n\nOrder: *${order.orderNumber}*\n${itemsText(order)}\n` +
+      (order.discount ? `Discount: -${fmtN(order.discount)}\n` : "") +
+      `Delivery: ${fmtN(order.deliveryFee)}\nPayment fee: ${fmtN(order.processingFee)}\n` +
+      `*Total paid: ${fmtN(order.grandTotal)}*\n\n${deliveryLine}\n\nWe'll keep you updated here. _${biz}_`,
+  );
+
+  return order;
+};

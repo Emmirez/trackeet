@@ -27,6 +27,7 @@ import {
 import StoreProductModal from "./components/StoreProductModal.jsx";
 import { X, ExternalLink } from "lucide-react";
 import StoreBanner from "./components/StoreBanner.jsx";
+import { CheckoutProvider } from "./components/CheckoutContext.jsx";
 import {
   WishlistProvider,
   useWishlist,
@@ -701,15 +702,17 @@ export default function StorefrontPage({ defaultProduct }) {
           <meta name="twitter:description" content={seoDesc} />
           <meta name="twitter:image" content={seoImage} />
         </Helmet>
-        <StoreContent
-          store={store}
-          products={products}
-          featured={featured}
-          trending={trending}
-          newArrivals={newArrivals}
-          categories={categories}
-          defaultProduct={defaultProduct}
-        />
+        <CheckoutProvider storeName={store.storeName} store={store}>
+          <StoreContent
+            store={store}
+            products={products}
+            featured={featured}
+            trending={trending}
+            newArrivals={newArrivals}
+            categories={categories}
+            defaultProduct={defaultProduct}
+          />
+        </CheckoutProvider>
       </WishlistProvider>
     </CartProvider>
   );

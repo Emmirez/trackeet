@@ -32,6 +32,7 @@ import teamRoutes from "./routes/team.js";
 import activityRoutes from "./routes/activity.js";
 import apiKeyRoutes from "./routes/apiKeys.js";
 import webhookRoutes from "./routes/webhooks.js";
+import checkoutRoutes from "./routes/checkout.js";
 import recurringRoutes from "./routes/recurring.js";
 import expenseRoutes from "./routes/expenses.js";
 import saleRoutes from "./routes/sales.js";
@@ -41,6 +42,8 @@ import reviewRoutes from "./routes/reviews.js";
 import bannerRoutes from "./routes/banners.js";
 
 import { maintenanceCheck } from "./middleware/maintenance.js";
+import domainRoutes from "./routes/domains.js";
+import { isCustomDomainOrigin } from "./controllers/domainController.js";
 import feedbackRoutes from "./routes/feedback.js";
 
 import trackingRoutes from "./routes/tracking.js";
@@ -76,11 +79,11 @@ const allowedOrigins = (process.env.FRONTEND_URL || "http://localhost:3000")
 app.use(
   cors({
     origin: (origin, callback) => {
-      if (!origin || allowedOrigins.includes(origin)) {
-        callback(null, true);
-      } else {
-        callback(new Error("Not allowed by CORS"));
-      }
+      if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+      // Stores' own domains (Business & Enterprise)
+      isCustomDomainOrigin(origin)
+        .then((ok) => (ok ? callback(null, true) : callback(new Error("Not allowed by CORS"))))
+        .catch(() => callback(new Error("Not allowed by CORS")));
     },
     credentials: true,
   }),
@@ -247,6 +250,8 @@ app.use("/api/team", teamRoutes);
 app.use("/api/activity", activityRoutes);
 app.use("/api/keys", apiKeyRoutes);
 app.use("/api/webhooks", webhookRoutes);
+app.use("/api/checkout", checkoutRoutes);
+app.use("/api/domains", domainRoutes);
 app.use("/api/recurring", recurringRoutes);
 app.use("/api/expenses", expenseRoutes);
 app.use("/api/sales", saleRoutes);

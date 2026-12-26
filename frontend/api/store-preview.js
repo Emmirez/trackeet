@@ -27,9 +27,22 @@ const previewImage = (url, isLogo = false) => {
 };
 
 export default async function handler(req, res) {
-  const store = String(req.query.store || "");
+  let store = String(req.query.store || "");
+  const host = String(req.headers["x-forwarded-host"] || req.headers.host || "").split(":")[0].toLowerCase();
+  const onCustomDomain = !!host && !/(^|\.)gettrackeet\.com$/.test(host) && !host.endsWith(".vercel.app");
+  if (!store && onCustomDomain) {
+    try {
+      const r = await fetch(`${API}/domains/lookup?host=${encodeURIComponent(host)}`, {
+        signal: AbortSignal.timeout(8000),
+      });
+      if (r.ok) store = (await r.json()).storeName || "";
+    } catch {
+      // fall back to the generic preview
+    }
+  }
+  const base = onCustomDomain ? `https://${host}` : SITE;
   const product = req.query.product ? String(req.query.product) : "";
-  const pageUrl = product ? `${SITE}/store/${store}/product/${product}` : `${SITE}/store/${store}`;
+  const pageUrl = product ? `${base}/store/${store}/product/${product}` : `${base}/store/${store}`;
 
   let title = "Trackeet — Sell smarter on WhatsApp";
   let description = "Online store, WhatsApp orders, invoices and payments for small businesses.";

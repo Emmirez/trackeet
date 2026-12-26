@@ -69,6 +69,8 @@ import StorefrontPage from "./pages/store/StorefrontPage.jsx";
 import { initSocket } from "./services/socket.js";
 import ReviewsPage from "./pages/reviews/ReviewsPage.jsx";
 import ProductStorePage from "./pages/store/ProductStorePage.jsx";
+import OrderStatusPage from "./pages/store/OrderStatusPage.jsx";
+import StoreOrdersPage from "./pages/orders/StoreOrdersPage.jsx";
 import BannersPage from "./pages/banners/BannersPage.jsx";
 import MaintenancePage from "./components/MaintenancePage.jsx";
 import AdminBroadcastPage from "./pages/admin/AdminBroadcastPage.jsx";
@@ -199,7 +201,7 @@ export default function App() {
           path="/store/:storeName/product/:productId"
           element={<ProductStorePage />}
         />
-
+        <Route path="/store/:storeName/order/:reference" element={<OrderStatusPage />} />
         {/* Protected Routes */}
 
         <Route
@@ -212,6 +214,7 @@ export default function App() {
         >
           <Route index element={<DashboardHome />} />
           <Route path="invoices" element={<InvoicesPage />} />
+          <Route path="orders" element={<StoreOrdersPage />} />    
           <Route path="invoices/new" element={<CreateInvoicePage />} />
           <Route path="invoices/:id" element={<InvoiceDetailPage />} />
           <Route path="payments" element={<PaymentsPage />} />

@@ -1,0 +1,142 @@
+import { useEffect, useState } from "react";
+import { useParams, Link } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { CheckCircle2, Clock, XCircle, MapPin, Truck } from "lucide-react";
+import { checkoutAPI } from "../../services/api.js";
+import { fmtN } from "../../utils/checkoutFees.js";
+import { optimizeImg } from "../../utils/image.js";
+
+// Paystack sends the customer here after paying: /store/:storeName/order/:reference
+export default function OrderStatusPage() {
+  const { storeName, reference } = useParams();
+  const [tries, setTries] = useState(0);
+
+  useEffect(() => {
+    document.documentElement.classList.remove("dark");
+  }, []);
+
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ["order-status", reference, tries],
+    queryFn: () => checkoutAPI.verify(reference).then((r) => r.data),
+    retry: 1,
+  });
+
+  // Payment can take a few seconds to confirm — check again a few times
+  useEffect(() => {
+    if (data && !data.paid && tries < 5) {
+      const t = setTimeout(() => setTries((n) => n + 1), 3000);
+      return () => clearTimeout(t);
+    }
+  }, [data, tries]);
+
+  // Empty the cart once the order is paid
+  useEffect(() => {
+    if (!data?.paid) return;
+    const key = `checkout_clear_cart_${storeName}`;
+    if (localStorage.getItem(key) === reference) {
+      localStorage.removeItem(`cart_${storeName}`);
+      localStorage.removeItem(key);
+    }
+  }, [data, storeName, reference]);
+
+  const order = data?.order;
+  const stillChecking = data && !data.paid && tries < 5;
+
+  return (
+    <div className="min-h-screen bg-gray-50 flex items-start sm:items-center justify-center p-4 font-poppins">
+      <div className="bg-white w-full max-w-md rounded-3xl shadow-sm p-6 space-y-5 my-6">
+        {(isLoading || stillChecking) && (
+          <div className="text-center py-8">
+            <div className="w-12 h-12 border-4 border-purple-600 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+            <p className="font-bold text-gray-800">Confirming your payment...</p>
+            <p className="text-sm text-gray-400 mt-1">This takes a few seconds.</p>
+          </div>
+        )}
+
+        {isError && (
+          <div className="text-center py-6">
+            <XCircle size={56} className="text-red-500 mx-auto mb-3" />
+            <p className="font-black text-gray-800 text-lg">Order not found</p>
+            <p className="text-sm text-gray-500 mt-1">If you were charged, please contact the store.</p>
+          </div>
+        )}
+
+        {data && !stillChecking && (
+          <>
+            <div className="text-center">
+              {data.paid ? (
+                <CheckCircle2 size={60} className="text-green-500 mx-auto mb-3" />
+              ) : (
+                <Clock size={60} className="text-amber-500 mx-auto mb-3" />
+              )}
+              <h1 className="text-xl font-black text-gray-800">
+                {data.paid ? "Payment successful!" : "Payment not confirmed yet"}
+              </h1>
+              <p className="text-sm text-gray-500 mt-1">
+                {data.paid
+                  ? `Thank you, ${order.customerName?.split(" ")[0]}! Your receipt has been sent to your WhatsApp.`
+                  : "If you completed payment, it may take a minute. Refresh this page shortly, or go back and try again."}
+              </p>
+              <p className="text-xs font-bold text-purple-600 mt-2">Order {order.orderNumber}</p>
+            </div>
+
+            <div className="space-y-2">
+              {order.items.map((i, idx) => (
+                <div key={idx} className="flex items-center gap-3">
+                  <div className="w-11 h-11 rounded-xl bg-gray-100 overflow-hidden flex-shrink-0">
+                    {i.image && <img src={optimizeImg(i.image, 200)} alt={i.name} className="w-full h-full object-cover" />}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-bold text-gray-800 truncate">{i.name}</p>
+                    <p className="text-xs text-gray-400">
+                      Qty {i.quantity}
+                      {i.attributes &&
+                        Object.entries(i.attributes)
+                          .map(([k, v]) => ` · ${k}: ${v}`)
+                          .join("")}
+                    </p>
+                  </div>
+                  <p className="text-sm font-bold text-gray-800">{fmtN(i.total)}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="bg-gray-50 rounded-2xl p-4 space-y-1.5 text-sm">
+              <div className="flex justify-between text-gray-600"><span>Subtotal</span><span>{fmtN(order.subtotal)}</span></div>
+              {order.discount > 0 && (
+                <div className="flex justify-between text-green-600"><span>Discount</span><span>-{fmtN(order.discount)}</span></div>
+              )}
+              <div className="flex justify-between text-gray-600"><span>{order.deliveryLabel || "Delivery"}</span><span>{fmtN(order.deliveryFee)}</span></div>
+              <div className="flex justify-between text-gray-600"><span>Payment processing</span><span>{fmtN(order.processingFee)}</span></div>
+              <div className="flex justify-between pt-2 border-t border-gray-200">
+                <span className="font-bold text-gray-800">{data.paid ? "Total paid" : "Total"}</span>
+                <span className="text-lg font-black text-gray-800">{fmtN(order.grandTotal)}</span>
+              </div>
+            </div>
+
+            {order.deliveryAddress && (
+              <div className="flex items-start gap-2 text-sm text-gray-600">
+                {order.deliveryMethod === "pickup" ? (
+                  <MapPin size={16} className="text-purple-600 mt-0.5 flex-shrink-0" />
+                ) : (
+                  <Truck size={16} className="text-purple-600 mt-0.5 flex-shrink-0" />
+                )}
+                <span>
+                  <b>{order.deliveryMethod === "pickup" ? "Pickup at: " : "Delivering to: "}</b>
+                  {order.deliveryAddress}
+                </span>
+              </div>
+            )}
+          </>
+        )}
+
+        <Link
+          to={`/store/${storeName}`}
+          className="block w-full text-center bg-purple-600 hover:bg-purple-700 text-white py-3.5 rounded-2xl font-bold transition-colors"
+        >
+          {data && !data.paid && !stillChecking ? "Back to store" : "Continue shopping"}
+        </Link>
+      </div>
+    </div>
+  );
+}

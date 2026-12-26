@@ -23,6 +23,18 @@
       "destination": "/api/store-preview?store=:store"
     },
     {
+      "source": "/",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(WhatsApp|facebookexternalhit|Facebot|Twitterbot|TelegramBot|LinkedInBot|Slackbot|Discordbot|Pinterest|SkypeUriPreview|Snapchat).*"
+        }
+      ],
+      "missing": [{ "type": "host", "value": "(.*\\.)?gettrackeet\\.com" }],
+      "destination": "/api/store-preview"
+    },
+    {
       "source": "/((?!api/).*)",
       "destination": "/index.html"
     }

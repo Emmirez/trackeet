@@ -300,3 +300,24 @@ export const subscriberAPI = {
 export const referralAPI = {
   getStats: () => api.get("/referral"),
 };
+
+export const checkoutAPI = {
+  getOptions: (storeName) => api.get(`/checkout/store/${storeName}/options`),
+  initialize: (storeName, d) => api.post(`/checkout/store/${storeName}/initialize`, d),
+  verify: (reference) => api.get(`/checkout/verify/${reference}`),
+  getSettings: () => api.get("/checkout/settings"),
+  updateSettings: (d) => api.put("/checkout/settings", d),
+  getBanks: () => api.get("/checkout/banks"),
+  resolveAccount: (d) => api.post("/checkout/resolve-account", d),
+  savePayout: (d) => api.post("/checkout/payout", d),
+  getOrders: (status) => api.get("/checkout/orders", { params: { status } }),
+  updateOrderStatus: (id, status) => api.patch(`/checkout/orders/${id}/status`, { status }),
+};
+
+export const domainAPI = {
+  lookup: (host) => api.get("/domains/lookup", { params: { host } }),
+  get: () => api.get("/domains"),
+  connect: (domain) => api.post("/domains", { domain }),
+  verify: () => api.post("/domains/verify"),
+  remove: () => api.delete("/domains"),
+};

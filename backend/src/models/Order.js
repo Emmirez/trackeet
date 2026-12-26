@@ -41,6 +41,7 @@ const orderSchema = new mongoose.Schema(
         "pending",
         "confirmed",
         "processing",
+        "ready",
         "shipped",
         "delivered",
         "cancelled",
@@ -65,6 +66,18 @@ const orderSchema = new mongoose.Schema(
     shippedAt: { type: Date },
     deliveredAt: { type: Date },
     deliveryPhoto: { type: String },
+    deliveryMethod: { type: String, enum: ["pickup", "delivery", ""], default: "" },
+    deliveryState: { type: String },
+    deliveryZone: { type: String },
+    deliveryLabel: { type: String },
+
+    // Online payment (storefront checkout)
+    couponCode: { type: String, default: null },
+    paystackRef: { type: String, index: true, sparse: true },
+    processingFee: { type: Number, default: 0 },
+    platformFee: { type: Number, default: 0 },
+    vendorAmount: { type: Number, default: 0 },
+    grandTotal: { type: Number, default: 0 },    
 
     // Source
     source: {

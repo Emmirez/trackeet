@@ -25,6 +25,8 @@ import useThemeStore from "../../store/themeStore.js";
 import useAuthStore from "../../store/authStore.js";
 import toast from "react-hot-toast";
 import { authAPI } from "../../services/api.js";
+import CustomDomainTab from "./CustomDomainTab.jsx";
+import { Globe } from "lucide-react";
 
 function BusinessTab({
   user,
@@ -960,6 +962,7 @@ export default function SettingsPage() {
     { id: "business", icon: Building2, label: "Business" },
     { id: "branding", icon: Palette, label: "Branding" },
     { id: "store", icon: Store, label: "Store Info" },
+    { id: "domain", icon: Globe, label: "Domain" },
     { id: "security", icon: Shield, label: "Security" },
     { id: "notifications", icon: Bell, label: "Notifications" },
   ];
@@ -1408,6 +1411,7 @@ export default function SettingsPage() {
           qc={qc}
         />
       )}
+      {activeTab === "domain" && <CustomDomainTab />}
       {activeTab === "notifications" && (
         <NotificationsTab
           user={data?.user || user}

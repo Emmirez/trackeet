@@ -1,0 +1,43 @@
+import mongoose from "mongoose";
+
+// Per-store delivery + Paystack payout settings for storefront checkout
+const checkoutSettingsSchema = new mongoose.Schema(
+  {
+    user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, unique: true },
+
+    // Store location (used to work out delivery zones)
+    storeState: { type: String, default: "" },
+    storeCity: { type: String, default: "" },
+
+    // Pickup
+    pickupEnabled: { type: Boolean, default: true },
+    pickupAddress: { type: String, default: "" },
+
+    // Delivery fees (₦)
+    deliveryEnabled: { type: Boolean, default: true },
+    sameCityFee: { type: Number, default: 0 },
+    sameStateFee: { type: Number, default: 0 },
+    otherStatesFee: { type: Number, default: 0 },
+    deliverOtherStates: { type: Boolean, default: true },
+    stateFees: [
+      {
+        _id: false,
+        state: { type: String, required: true },
+        fee: { type: Number, required: true, min: 0 },
+      },
+    ],
+    freeDeliveryAbove: { type: Number, default: null }, // null = off
+
+    // Paystack payout (split payments)
+    payout: {
+      bankCode: { type: String, default: "" },
+      bankName: { type: String, default: "" },
+      accountNumber: { type: String, default: "" },
+      accountName: { type: String, default: "" },
+      subaccountCode: { type: String, default: "" },
+    },
+  },
+  { timestamps: true },
+);
+
+export default mongoose.model("CheckoutSettings", checkoutSettingsSchema);

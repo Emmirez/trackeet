@@ -223,6 +223,17 @@ export const paystackWebhook = asyncHandler(async (req, res) => {
 
   const event = JSON.parse(req.body);
 
+  // Store checkout payments (customers buying from a vendor's store)
+  if (event.event === "charge.success" && event.data?.metadata?.type === "store_order") {
+    try {
+      const { markOrderPaid } = await import("../services/checkoutService.js");
+      await markOrderPaid(event.data.reference);
+    } catch (e) {
+      console.error("Store order webhook error:", e.message);
+    }
+    return res.sendStatus(200);
+  }
+
   if (event.event === "charge.success") {
     const reference = event.data.reference;
 
