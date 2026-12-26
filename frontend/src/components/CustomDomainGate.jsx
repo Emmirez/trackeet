@@ -54,10 +54,12 @@ export default function CustomDomainGate({ children }) {
         setState({ loading: false, storeName: data.storeName });
       } catch (err) {
         if (cancelled) return;
-        if (err.response?.status !== 404 && attempt < 4) {
-          setTimeout(() => load(attempt + 1), 3000);
-        } else {
+        if (err.response?.status === 404) {
           setState({ loading: false, storeName: null });
+        } else if (attempt < 12) {
+          setTimeout(() => load(attempt + 1), 5000); // server may be waking up (up to ~1 minute)
+        } else {
+          setState({ loading: false, storeName: null, failed: true });
         }
       }
     };
@@ -93,6 +95,22 @@ export default function CustomDomainGate({ children }) {
       <FullScreen>
         <div className="w-10 h-10 border-4 border-purple-600 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
         <p className="text-sm text-gray-500">Loading store...</p>
+      </FullScreen>
+    );
+  }
+
+  if (state.failed) {
+    return (
+      <FullScreen>
+        <p className="text-5xl mb-3">⏳</p>
+        <h1 className="text-lg font-black text-gray-800">Couldn't load the store</h1>
+        <p className="text-sm text-gray-500 mt-1 mb-5">Please check your connection and try again.</p>
+        <button
+          onClick={() => window.location.reload()}
+          className="inline-block bg-purple-600 hover:bg-purple-700 text-white px-6 py-3 rounded-2xl font-bold text-sm"
+        >
+          Try again
+        </button>
       </FullScreen>
     );
   }

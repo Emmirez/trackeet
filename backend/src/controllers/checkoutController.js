@@ -288,7 +288,9 @@ export const initializeCheckout = asyncHandler(async (req, res) => {
       subaccount: s.payout.subaccountCode,
       transaction_charge: (platformFee + processingFee) * 100, // Trackeet's share (covers Paystack fee)
       bearer: "account",
-      callback_url: `${site}/store/${storeName}/order/${reference}`,
+      callback_url: storeDomain
+        ? `${site}/order/${reference}`
+        : `${site}/store/${storeName}/order/${reference}`,
       metadata: {
         type: "store_order",
         orderId: String(order._id),
