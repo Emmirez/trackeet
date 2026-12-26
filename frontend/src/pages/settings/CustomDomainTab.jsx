@@ -181,7 +181,9 @@ export default function CustomDomainTab() {
             ) : (
               <div className="space-y-3">
                 <p className="text-sm text-dark dark:text-white font-semibold">
-                  Add {d.records.length > 1 ? "these records" : "this record"} at your domain registrar (DNS settings):
+                  {d.records.length > 1
+                    ? "Add these new records in your domain's DNS settings:"
+                    : `Add a new ${d.records[0]?.type} record in your domain's DNS settings:`}
                 </p>
                 {d.records.map((rec, i) => (
                   <div key={i} className="rounded-xl border border-dark-200 dark:border-gray-700 p-3 space-y-2 text-sm">
@@ -203,8 +205,10 @@ export default function CustomDomainTab() {
                   </div>
                 ))}
                 <p className="text-[11px] text-dark-400">
-                  Delete any other A or CNAME record with the same Host first. Changes can take a few minutes to a few
-                  hours. We check automatically, and SSL (https) is added for you once it connects.
+                  Your existing A, CNAME, email and other records stay the same — don't change them. Just add the new
+                  record{d.records.length > 1 ? "s" : ""} above. If your registrar says a record with the same Host
+                  already exists, edit that one to the new Value instead. Changes can take a few minutes to a few hours.
+                  We check automatically, and SSL (https) is added once it connects.
                 </p>
                 <button onClick={() => verify()} disabled={verifying} className="btn btn-primary w-full flex items-center justify-center gap-2">
                   <RefreshCw size={15} className={verifying ? "animate-spin" : ""} />

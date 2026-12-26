@@ -66,6 +66,8 @@ import ExpensesPage from "./pages/expenses/ExpensesPage.jsx";
 import SalesPage from "./pages/sales/SalesPage.jsx";
 import ProductsPage from "./pages/products/ProductsPage.jsx";
 import StorefrontPage from "./pages/store/StorefrontPage.jsx";
+import { getCustomDomainStore, toStorePath } from "./components/CustomDomainGate.jsx";
+import DomainPage from "./pages/settings/DomainPage.jsx";
 import { initSocket } from "./services/socket.js";
 import ReviewsPage from "./pages/reviews/ReviewsPage.jsx";
 import ProductStorePage from "./pages/store/ProductStorePage.jsx";
@@ -120,6 +122,11 @@ function ScrollToTop() {
 }
 
 export default function App() {
+  const location = useLocation();
+  // On a store's own domain, read clean links (/product/1) as store links (/store/name/product/1)
+  const routesLocation = getCustomDomainStore()
+    ? toStorePath(location.pathname) + location.search + location.hash
+    : location;
   const { isDark, init } = useThemeStore();
   const { initAuth, user } = useAuthStore();
   const [maintenance, setMaintenance] = useState(false);
@@ -158,7 +165,7 @@ export default function App() {
       <ScrollToTop />
       <InstallAppBanner />
       <CookieConsent />
-      <Routes>
+      <Routes location={routesLocation}>
         <Route path="/" element={<LandingPage />} />
         <Route path="/features" element={<FeaturesPage />} />
         <Route path="/pricing" element={<PricingPage />} />
@@ -223,6 +230,7 @@ export default function App() {
           <Route path="whatsapp" element={<WhatsAppPage />} />
           <Route path="reports" element={<ReportsPage />} />
           <Route path="settings" element={<SettingsPage />} />
+          <Route path="domain" element={<DomainPage />} />
           <Route path="subscription" element={<SubscriptionPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
           <Route path="tickets" element={<TicketsPage />} />

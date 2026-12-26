@@ -3,9 +3,14 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { domainAPI } from "../services/api.js";
 
 // When the site is opened on a store's own domain (e.g. trendova.com),
-// show only that store. Everything else (login, pricing, dashboard) lives on gettrackeet.com.
+// show only that store with clean links:
+//   trendova.com/                → the store
+//   trendova.com/product/123     → a product
+//   trendova.com/order/TRKO-...  → order status after paying
+// Everything else (login, pricing, dashboard) lives on gettrackeet.com.
 
 const MAIN_SITE = "https://gettrackeet.com";
+const STORE_SUBPATHS = ["/product/", "/order/"];
 
 const isMainHost = (h) =>
   h === "localhost" ||
@@ -15,6 +20,14 @@ const isMainHost = (h) =>
   h.endsWith(".vercel.app");
 
 export const IS_CUSTOM_DOMAIN = typeof window !== "undefined" && !isMainHost(window.location.hostname);
+
+// The store this domain belongs to (set once the lookup finishes). App.jsx uses it to map clean links.
+let customStoreName = null;
+export const getCustomDomainStore = () => customStoreName;
+
+// Clean browser path → the app's internal path, e.g. "/product/1" → "/store/trendova/product/1"
+export const toStorePath = (pathname) =>
+  customStoreName ? `/store/${customStoreName}${pathname === "/" ? "" : pathname}` : pathname;
 
 function FullScreen({ children }) {
   return (
@@ -36,7 +49,9 @@ export default function CustomDomainGate({ children }) {
     const load = async (attempt = 1) => {
       try {
         const { data } = await domainAPI.lookup(window.location.hostname);
-        if (!cancelled) setState({ loading: false, storeName: data.storeName });
+        if (cancelled) return;
+        customStoreName = data.storeName;
+        setState({ loading: false, storeName: data.storeName });
       } catch (err) {
         if (cancelled) return;
         if (err.response?.status !== 404 && attempt < 4) {
@@ -52,22 +67,28 @@ export default function CustomDomainGate({ children }) {
     };
   }, []);
 
+  const { pathname, search, hash } = location;
   const base = state.storeName ? `/store/${state.storeName}` : null;
-  const onStorePath = !!base && (location.pathname === base || location.pathname.startsWith(`${base}/`));
+  const isLongStoreLink = !!base && (pathname === base || pathname.startsWith(`${base}/`));
+  const isOtherStoreLink = !!base && !isLongStoreLink && pathname.startsWith("/store/");
+  const isCleanStorePath = pathname === "/" || STORE_SUBPATHS.some((p) => pathname.startsWith(p));
 
-  // Keep visitors inside this store
+  // Tidy the address bar and keep visitors inside this store
   useEffect(() => {
-    if (!IS_CUSTOM_DOMAIN || state.loading || !base || onStorePath) return;
-    if (location.pathname === "/" || location.pathname.startsWith("/store/")) {
-      navigate(base + location.search, { replace: true });
-    } else {
-      window.location.replace(MAIN_SITE + location.pathname + location.search);
+    if (!IS_CUSTOM_DOMAIN || state.loading || !base) return;
+    if (isLongStoreLink) {
+      // /store/trendova/product/1 → /product/1
+      navigate((pathname.slice(base.length) || "/") + search + hash, { replace: true });
+    } else if (isOtherStoreLink) {
+      navigate("/", { replace: true });
+    } else if (!isCleanStorePath) {
+      window.location.replace(MAIN_SITE + pathname + search);
     }
-  }, [state.loading, base, onStorePath, location.pathname, location.search, navigate]);
+  }, [state.loading, base, isLongStoreLink, isOtherStoreLink, isCleanStorePath, pathname, search, hash, navigate]);
 
   if (!IS_CUSTOM_DOMAIN) return children;
 
-  if (state.loading || (base && !onStorePath)) {
+  if (state.loading || (base && !isCleanStorePath)) {
     return (
       <FullScreen>
         <div className="w-10 h-10 border-4 border-purple-600 border-t-transparent rounded-full animate-spin mx-auto mb-3" />

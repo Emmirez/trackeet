@@ -69,10 +69,10 @@ export const FEATURES = [
     desc: "Your data is encrypted and protected. JWT auth, rate limiting and full audit logs built in.",
   },
   {
-    icon: Store,
+    icon: Globe,
     color: "bg-purple-100 text-purple-600",
-    title: "Free Online Store",
-    desc: "Every account gets a free storefront at gettrackeet.com/store/yourname. Add products with photos and customers order via WhatsApp instantly.",
+    title: "Your Own Domain",
+    desc: "Open your store on yourbrand.com instead of a Trackeet link. Connect a domain you own in minutes, with free SSL. Business & Enterprise plans.",
   },
   {
     icon: Package,
@@ -81,10 +81,10 @@ export const FEATURES = [
     desc: "Customers can track their orders in real time using a unique tracking link. No more 'where is my order?' messages on WhatsApp.",
   },
   {
-    icon: ShoppingBag,
-    color: "bg-warning-light text-warning",
-    title: "WhatsApp Commerce",
-    desc: "No payment gateway needed. Customers browse, add to cart and order via WhatsApp — you confirm and deliver.",
+    icon: CreditCard,
+    color: "bg-success-light text-success",
+    title: "Online Payments",
+    desc: "Customers pay on your store by card, bank transfer or USSD with Paystack. Money goes straight to your bank, with pickup or delivery fees you set.",
   },
 ];
 
@@ -144,6 +144,7 @@ export const PLANS = [
       "Store analytics",
       "Newsletter",
       "Multi-user (3 seats)",
+      "Custom store domain",
       "Dedicated support",
     ],
   },

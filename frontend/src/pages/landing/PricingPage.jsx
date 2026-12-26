@@ -67,6 +67,7 @@ const PLANS = [
       "Store analytics",
       "Newsletter",
       "Multi-user (3 seats)",
+      "🛍️ Custom store domain",
       "Dedicated support",
     ],
   },

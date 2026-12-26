@@ -36,6 +36,7 @@ import {
   Tag,
   Package,
 } from "lucide-react";
+import { Globe as GlobeIcon } from "lucide-react";
 import useAuthStore from "../store/authStore.js";
 import useThemeStore from "../store/themeStore.js";
 import { getInitials, avatarColor } from "../utils/helpers.js";
@@ -67,6 +68,7 @@ const NAV = [
   { to: "/dashboard/banners", icon: Megaphone, label: "Banners" },
   { to: "/dashboard/newsletter", icon: Mail, label: "Newsletter" },
   { to: "/dashboard/coupons", icon: Tag, label: "Coupons" },
+  { to: "/dashboard/domain", icon: GlobeIcon, label: "Domain" },
 
   { type: "group", label: "Business" },
   { to: "/dashboard/reports", icon: BarChart3, label: "Reports" },

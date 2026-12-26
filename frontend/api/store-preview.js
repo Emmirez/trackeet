@@ -42,7 +42,13 @@ export default async function handler(req, res) {
   }
   const base = onCustomDomain ? `https://${host}` : SITE;
   const product = req.query.product ? String(req.query.product) : "";
-  const pageUrl = product ? `${base}/store/${store}/product/${product}` : `${base}/store/${store}`;
+  const pageUrl = onCustomDomain
+    ? product
+      ? `${base}/product/${product}`
+      : `${base}/`
+    : product
+      ? `${base}/store/${store}/product/${product}`
+      : `${base}/store/${store}`;
 
   let title = "Trackeet — Sell smarter on WhatsApp";
   let description = "Online store, WhatsApp orders, invoices and payments for small businesses.";
