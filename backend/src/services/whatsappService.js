@@ -11,7 +11,7 @@ import {
   isPnUser,
   isLidUser,
 } from "baileys";
-import { useMongoAuthState, clearMongoAuthState } from "./mongoAuthState.js";
+import { useMongoAuthState, clearMongoAuthState, hasLinkedSession } from "./mongoAuthState.js";
 
 // WhatsApp via Baileys (no Chrome/Puppeteer needed).
 // Session is stored in MongoDB, so Render restarts don't log WhatsApp out.
@@ -877,6 +877,13 @@ export const restoreWhatsAppSessions = async () => {
 
     for (const s of settings) {
       try {
+        // Skip (and tidy up) accounts that never finished linking WhatsApp
+        if (!(await hasLinkedSession(s.user))) {
+          await clearMongoAuthState(s.user);
+          await WhatsAppSettings.updateOne({ _id: s._id }, { $set: { connected: false } });
+          console.log(`Cleared unlinked WhatsApp session for ${s.user}`);
+          continue;
+        }
         await initWhatsAppClient(s.user.toString());
         // Small delay between multiple sessions
         await sleep(2000);

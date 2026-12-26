@@ -88,3 +88,15 @@ export const useMongoAuthState = async (userId) => {
 export const clearMongoAuthState = async (userId) => {
   await WhatsAppAuth.deleteMany({ user: userId.toString() });
 };
+
+
+// True only if this business actually scanned the QR (a real, logged-in session)
+export const hasLinkedSession = async (userId) => {
+  const doc = await WhatsAppAuth.findById(docId(userId.toString(), "creds")).lean();
+  if (!doc) return false;
+  try {
+    return !!deserialize(doc.data)?.me?.id;
+  } catch {
+    return false;
+  }
+};
