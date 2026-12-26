@@ -102,10 +102,11 @@ app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 // Logging
 if (process.env.NODE_ENV === "development") app.use(morgan("dev"));
 
-// Global rate limit
+// Global rate limit (health checks and keep-alive pings are not counted)
 app.use(
   "/api/",
   rateLimit({
+    skip: (req) => req.path === "/health" || req.method === "HEAD",
     windowMs: 15 * 60 * 1000,
     max: 200,
     message: {
