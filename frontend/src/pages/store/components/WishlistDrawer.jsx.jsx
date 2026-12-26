@@ -1,6 +1,7 @@
 import { X, Heart, ShoppingCart } from "lucide-react";
 import { useWishlist } from "../../../context/WishlistContext.jsx";
 import { useCart } from "../../../context/CartContext.jsx";
+import { optimizeImg } from "../../../utils/image.js";
 import toast from "react-hot-toast";
 
 const fmtN = (n) => "₦" + (n || 0).toLocaleString("en-NG");
@@ -65,14 +66,14 @@ export default function WishlistDrawer({
                 className="flex items-center gap-3 bg-gray-50 rounded-2xl p-3 cursor-pointer hover:bg-gray-100 transition-colors"
                 onClick={() => {
                   onProductClick?.(item);
-                  
                 }}
               >
                 {/* Image */}
                 <div className="w-16 h-16 rounded-xl overflow-hidden bg-gray-100 flex-shrink-0">
                   {item.images?.[0] ? (
                     <img
-                      src={item.images[0]}
+                      src={optimizeImg(item.images[0], 200)}
+                      loading="lazy"
                       alt={item.name}
                       className="w-full h-full object-cover"
                     />
@@ -91,7 +92,7 @@ export default function WishlistDrawer({
                   <p className="text-sm font-black text-purple-600">
                     {fmtN(item.price)}
                   </p>
-                 <div className="flex items-center gap-1 mt-1 flex-wrap">
+                  <div className="flex items-center gap-1 mt-1 flex-wrap">
                     <span
                       className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${item.inStock ? "bg-green-100 text-green-700" : "bg-red-100 text-red-600"}`}
                     >
@@ -127,11 +128,7 @@ export default function WishlistDrawer({
                       }}
                       className="w-8 h-8 bg-green-500 rounded-xl flex items-center justify-center hover:bg-green-600"
                     >
-                      <img
-                        src="https://upload.wikimedia.org/wikipedia/commons/6/6b/WhatsApp.svg"
-                        className="w-4 h-4"
-                        alt="WA"
-                      />
+                      <img src="/whatsapp.svg" className="w-4 h-4" alt="WA" />
                     </button>
                   )}
                   <button

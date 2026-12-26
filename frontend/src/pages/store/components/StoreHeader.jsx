@@ -224,11 +224,7 @@ export default function StoreHeader({
             onClick={onWhatsApp}
             className="flex items-center justify-center gap-2 bg-green-500 hover:bg-green-600 text-white py-3 rounded-2xl font-bold text-sm transition-colors shadow-lg"
           >
-            <img
-              src="https://upload.wikimedia.org/wikipedia/commons/6/6b/WhatsApp.svg"
-              className="w-5 h-5"
-              alt="WA"
-            />
+            <img src="/whatsapp.svg" className="w-5 h-5" alt="WA" />
             Chat with Us
           </button>
           <button

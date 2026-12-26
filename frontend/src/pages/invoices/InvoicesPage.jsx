@@ -468,7 +468,7 @@ export default function InvoicesPage() {
                           title="WhatsApp"
                         >
                           <img
-                            src="https://upload.wikimedia.org/wikipedia/commons/6/6b/WhatsApp.svg"
+                            src="/whatsapp.svg"
                             className="w-4 h-4"
                             alt="WA"
                           />

@@ -1,7 +1,10 @@
 import { useState } from "react";
+import { optimizeImg } from "../../../utils/image.js";
 import { Search, ExternalLink, Clock, Layers, Heart } from "lucide-react";
 import StoreHeader from "../components/StoreHeader.jsx";
 import StoreProductModal from "../components/StoreProductModal.jsx";
+import LoadMoreButton from "../components/LoadMoreButton.jsx";
+import useLoadMore from "../../../hooks/useLoadMore.js";
 
 const fmtN = (n) => "₦" + (n || 0).toLocaleString("en-NG");
 
@@ -36,6 +39,14 @@ export default function PrintingStore({
     const matchCategory = !activeCategory || p.category === activeCategory;
     return matchSearch && matchCategory;
   });
+
+  const {
+    visible: visibleProducts,
+    hasMore,
+    loadMore,
+    shown,
+    total,
+  } = useLoadMore(filtered, 16);
 
   return (
     <div
@@ -121,7 +132,7 @@ export default function PrintingStore({
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-3">
-            {filtered.map((p) => (
+            {visibleProducts.map((p) => (
               <div
                 key={p._id}
                 onClick={() => {
@@ -133,7 +144,8 @@ export default function PrintingStore({
                 <div className="relative h-36 bg-gray-50">
                   {p.images?.[0] ? (
                     <img
-                      src={p.images[0]}
+                      src={optimizeImg(p.images[0], 500)}
+                      loading="lazy"
                       alt={p.name}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
@@ -197,7 +209,7 @@ export default function PrintingStore({
                       className="w-7 h-7 bg-green-500 rounded-lg flex items-center justify-center hover:bg-green-600 shadow-sm"
                     >
                       <img
-                        src="https://upload.wikimedia.org/wikipedia/commons/6/6b/WhatsApp.svg"
+                        src="/whatsapp.svg"
                         className="w-3.5 h-3.5"
                         alt="WA"
                       />
@@ -206,10 +218,16 @@ export default function PrintingStore({
                 </div>
               </div>
             ))}
+            <LoadMoreButton
+              hasMore={hasMore}
+              onClick={loadMore}
+              shown={shown}
+              total={total}
+              color={store?.primaryColor || undefined}
+              className="col-span-2"
+            />
           </div>
         )}
-
-      
       </div>
 
       <StoreProductModal

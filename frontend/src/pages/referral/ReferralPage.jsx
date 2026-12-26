@@ -66,7 +66,7 @@ export default function ReferralPage() {
           ))}
         </div>
         <p className="text-xs text-dark-400 text-center mt-3">
-         Earn up to 20 free months per calendar month — resets on the 1st 🚀
+          Earn up to 20 free months per calendar month — resets on the 1st 🚀
         </p>
       </div>
 
@@ -133,11 +133,7 @@ export default function ReferralPage() {
             <Copy size={14} /> Copy Link
           </button>
           <button onClick={shareWhatsApp} className="whatsapp-btn btn-sm">
-            <img
-              src="https://upload.wikimedia.org/wikipedia/commons/6/6b/WhatsApp.svg"
-              className="w-4 h-4"
-              alt="WA"
-            />
+            <img src="/whatsapp.svg" className="w-4 h-4" alt="WA" />
             Share on WhatsApp
           </button>
         </div>

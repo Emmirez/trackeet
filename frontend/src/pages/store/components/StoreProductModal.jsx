@@ -1,5 +1,6 @@
 import { X, Package, MessageCircle, Star, Share2 } from "lucide-react";
 import { useState, useEffect } from "react";
+import { optimizeImg } from "../../../utils/image.js";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { reviewAPI } from "../../../services/api.js";
 import toast from "react-hot-toast";
@@ -112,7 +113,7 @@ function ImageCarousel({ images, name }) {
   return (
     <div className="relative">
       <img
-        src={images[current]}
+        src={optimizeImg(images[current], 1000)}
         alt={name}
         className="w-full h-72 object-contain bg-gray-50 rounded-t-3xl transition-all duration-300"
       />
@@ -581,11 +582,7 @@ export default function StoreProductModal({
                 }
                 className="w-full flex items-center justify-center gap-3 bg-green-500 hover:bg-green-600 text-white py-4 rounded-2xl font-bold text-base transition-colors shadow-lg"
               >
-                <img
-                  src="https://upload.wikimedia.org/wikipedia/commons/6/6b/WhatsApp.svg"
-                  className="w-6 h-6"
-                  alt="WA"
-                />
+                <img src="/whatsapp.svg" className="w-6 h-6" alt="WA" />
                 {actionLabel}
               </button>
             </div>
@@ -721,7 +718,8 @@ export default function StoreProductModal({
                     <div className="h-28 bg-gray-100 relative">
                       {p.images?.[0] ? (
                         <img
-                          src={p.images[0]}
+                          src={optimizeImg(p.images[0], 500)}
+                          loading="lazy"
                           alt={p.name}
                           className="w-full h-full object-cover"
                         />
@@ -756,7 +754,7 @@ export default function StoreProductModal({
                           className="mt-1.5 w-full flex items-center justify-center gap-1 bg-green-500 text-white text-[10px] font-bold py-1 rounded-lg hover:bg-green-600"
                         >
                           <img
-                            src="https://upload.wikimedia.org/wikipedia/commons/6/6b/WhatsApp.svg"
+                            src="/whatsapp.svg"
                             className="w-3 h-3"
                             alt="WA"
                           />

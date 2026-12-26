@@ -1024,11 +1024,7 @@ export default function SalesPage() {
                       {sendingWA ? (
                         <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                       ) : (
-                        <img
-                          src="https://upload.wikimedia.org/wikipedia/commons/6/6b/WhatsApp.svg"
-                          className="w-5 h-5"
-                          alt="WA"
-                        />
+                        <img src="/whatsapp.svg" className="w-5 h-5" alt="WA" />
                       )}
                       {sendingWA ? "Sending..." : "Send Receipt"}
                     </button>

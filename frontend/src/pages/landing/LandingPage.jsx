@@ -46,7 +46,11 @@ export default function LandingPage() {
               { src: "/images/foods.jpg", label: "Food", emoji: "🍔" },
               { src: "/images/sal.jpg", label: "Beauty", emoji: "💅" },
               { src: "/images/gadget.jpg", label: "Electronics", emoji: "📱" },
-              { src: "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=300&auto=format&fit=crop&q=80", label: "Furniture", emoji: "🪑" },
+              {
+                src: "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=300&auto=format&fit=crop&q=80",
+                label: "Furniture",
+                emoji: "🪑",
+              },
               { src: "/images/pharm1.jpg", label: "Pharmacy", emoji: "💊" },
             ].map((item, i) => (
               <div
@@ -120,7 +124,7 @@ export default function LandingPage() {
         className="fixed bottom-6 right-6 z-50 flex items-center gap-2 bg-[#25D366] text-white px-4 py-3 rounded-full shadow-2xl hover:bg-[#20BA5A] transition-all hover:scale-105 group"
       >
         <img
-          src="https://upload.wikimedia.org/wikipedia/commons/6/6b/WhatsApp.svg"
+          src="/whatsapp.svg"
           className="w-6 h-6 flex-shrink-0"
           alt="WhatsApp"
         />

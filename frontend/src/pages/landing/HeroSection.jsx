@@ -49,7 +49,11 @@ export default function HeroSection() {
         <div className="absolute top-1/3 left-1/4 w-64 h-64 bg-primary/5 rounded-full blur-2xl" />
         {/* Subtle background image collage */}
         <div className="absolute right-0 top-0 w-1/2 h-full opacity-[0.04] dark:opacity-[0.03]">
-          <img src="https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?w=1200&auto=format&fit=crop&q=80" alt="" className="w-full h-full object-cover" />
+          <img
+            src="https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?w=1200&auto=format&fit=crop&q=80"
+            alt=""
+            className="w-full h-full object-cover"
+          />
         </div>
       </div>
 
@@ -141,7 +145,7 @@ export default function HeroSection() {
             </div>
           </div>
 
-           {/* Business image strip */}
+          {/* Business image strip */}
           <div className="flex gap-2 mb-6 overflow-hidden rounded-2xl">
             {[
               "/images/pay.jpg",
@@ -149,7 +153,10 @@ export default function HeroSection() {
               "/images/restuarant.jpg",
               "/images/business.jpg",
             ].map((src, i) => (
-              <div key={i} className="relative flex-1 h-16 rounded-xl overflow-hidden">
+              <div
+                key={i}
+                className="relative flex-1 h-16 rounded-xl overflow-hidden"
+              >
                 <img src={src} alt="" className="w-full h-full object-cover" />
                 <div className="absolute inset-0 bg-primary/20 rounded-xl" />
               </div>
@@ -381,11 +388,7 @@ export default function HeroSection() {
             transition={{ duration: 2.5, repeat: Infinity, delay: 1 }}
             className="absolute right-2 bottom-16 bg-white dark:bg-surface rounded-2xl shadow-xl p-3 flex items-center gap-2 border border-dark-200/50"
           >
-            <img
-              src="https://upload.wikimedia.org/wikipedia/commons/6/6b/WhatsApp.svg"
-              className="w-8 h-8"
-              alt="WhatsApp"
-            />
+            <img src="/whatsapp.svg" className="w-8 h-8" alt="WhatsApp" />
             <div>
               <p className="text-xs font-bold text-dark dark:text-white">
                 Invoice Sent!

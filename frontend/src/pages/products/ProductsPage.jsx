@@ -1,4 +1,5 @@
 import { useState, useRef } from "react";
+import { optimizeImg } from "../../utils/image.js";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Plus,
@@ -25,6 +26,7 @@ import useAuthStore from "../../store/authStore.js";
 import toast from "react-hot-toast";
 import imageCompression from "browser-image-compression";
 import StoreQRModal from "../../components/StoreQRModal.jsx";
+import VariantEditor from "../../components/VariantEditor.jsx";
 
 function ProductImageCarousel({ images, name }) {
   const [current, setCurrent] = useState(0);
@@ -33,7 +35,7 @@ function ProductImageCarousel({ images, name }) {
   return (
     <div className="relative w-full h-full">
       <img
-        src={images[current]}
+        src={optimizeImg(images[current], 1000)}
         alt={name}
         className="w-full h-full object-cover transition-all duration-300"
       />
@@ -95,12 +97,6 @@ const CATEGORY_CONFIG = {
     stockLabel: "Stock Count",
     priceLabel: "Selling Price (₦)",
     fields: [
-      {
-        key: "material",
-        label: "Material",
-        type: "text",
-        placeholder: "Cotton, Polyester",
-      },
       {
         key: "gender",
         label: "Gender",
@@ -402,12 +398,6 @@ const CATEGORY_CONFIG = {
         placeholder: "kg, litre, pack, carton",
       },
       {
-        key: "weight",
-        label: "Weight",
-        type: "text",
-        placeholder: "1kg, 500g, 5kg",
-      },
-      {
         key: "brand",
         label: "Brand",
         type: "text",
@@ -443,12 +433,6 @@ const CATEGORY_CONFIG = {
     stockLabel: "Units Available",
     priceLabel: "Price (₦)",
     fields: [
-      {
-        key: "material",
-        label: "Material",
-        type: "text",
-        placeholder: "Wood, Leather, Fabric",
-      },
       {
         key: "dimensions",
         label: "Dimensions",
@@ -534,18 +518,6 @@ const CATEGORY_CONFIG = {
     stockLabel: "",
     priceLabel: "Price (₦)",
     fields: [
-      {
-        key: "size",
-        label: "Size/Format",
-        type: "text",
-        placeholder: "A4, A3, Banner, Custom",
-      },
-      {
-        key: "material",
-        label: "Material",
-        type: "text",
-        placeholder: "Glossy, Matte, Canvas",
-      },
       {
         key: "turnaround",
         label: "Turnaround",
@@ -1336,7 +1308,8 @@ export default function ProductsPage() {
                     <div className="w-10 h-10 rounded-xl overflow-hidden bg-gray-100 flex-shrink-0">
                       {p.images?.[0] ? (
                         <img
-                          src={p.images[0]}
+                          src={optimizeImg(p.images[0], 500)}
+                          loading="lazy"
                           alt={p.name}
                           className="w-full h-full object-cover"
                         />
@@ -1398,7 +1371,8 @@ export default function ProductsPage() {
                     <div className="w-10 h-10 rounded-xl overflow-hidden bg-gray-100 flex-shrink-0">
                       {p.images?.[0] ? (
                         <img
-                          src={p.images[0]}
+                          src={optimizeImg(p.images[0], 500)}
+                          loading="lazy"
                           alt={p.name}
                           className="w-full h-full object-cover"
                         />
@@ -1794,113 +1768,15 @@ export default function ProductsPage() {
               )}
 
               {/* Variants — product categories only */}
+              
               {VARIANT_CATEGORIES.includes(category) && (
-                <div className="border-t border-dark-100 dark:border-gray-700 pt-3 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <p className="text-xs font-bold text-dark-400 uppercase tracking-wide">
-                      Variants
-                    </p>
-                    <button
-                      onClick={() =>
-                        setForm((f) => ({
-                          ...f,
-                          variants: [...f.variants, { name: "", options: [] }],
-                        }))
-                      }
-                      className="btn btn-secondary btn-sm"
-                    >
-                      <Plus size={13} /> Add Variant
-                    </button>
-                  </div>
-                  <p className="text-xs text-dark-400">
-                    e.g. Size: S, M, L, XL — Color: Red, Blue, Black
-                  </p>
-                  {form.variants.map((variant, vi) => (
-                    <div
-                      key={vi}
-                      className="p-3 bg-gray-50 dark:bg-dark rounded-xl space-y-2"
-                    >
-                      <div className="flex items-center gap-2">
-                        <input
-                          value={variant.name}
-                          onChange={(e) => {
-                            const updated = [...form.variants];
-                            updated[vi] = {
-                              ...updated[vi],
-                              name: e.target.value,
-                            };
-                            setForm((f) => ({ ...f, variants: updated }));
-                          }}
-                          placeholder={
-                            vi === 0
-                              ? "e.g. Size"
-                              : vi === 1
-                                ? "e.g. Color"
-                                : "e.g. Material"
-                          }
-                          className="input flex-1 py-2 text-sm"
-                        />
-                        <button
-                          onClick={() =>
-                            setForm((f) => ({
-                              ...f,
-                              variants: f.variants.filter((_, i) => i !== vi),
-                            }))
-                          }
-                          className="btn btn-ghost p-1.5 hover:text-danger flex-shrink-0"
-                        >
-                          <X size={14} />
-                        </button>
-                      </div>
-                      {/* Options */}
-                      <div className="flex flex-wrap gap-2">
-                        {variant.options.map((opt, oi) => (
-                          <div
-                            key={oi}
-                            className="flex items-center gap-1 bg-white dark:bg-surface border border-dark-200 dark:border-gray-600 rounded-xl px-2.5 py-1"
-                          >
-                            <span className="text-xs font-semibold text-dark dark:text-white">
-                              {opt}
-                            </span>
-                            <button
-                              onClick={() => {
-                                const updated = [...form.variants];
-                                updated[vi] = {
-                                  ...updated[vi],
-                                  options: updated[vi].options.filter(
-                                    (_, i) => i !== oi,
-                                  ),
-                                };
-                                setForm((f) => ({ ...f, variants: updated }));
-                              }}
-                              className="text-dark-400 hover:text-danger transition-colors"
-                            >
-                              <X size={10} />
-                            </button>
-                          </div>
-                        ))}
-                        <VariantOptionInput
-                          variantName={variant.name}
-                          onAdd={(opt) => {
-                            if (!opt.trim()) return;
-                            const updated = [...form.variants];
-                            updated[vi] = {
-                              ...updated[vi],
-                              options: [...updated[vi].options, opt.trim()],
-                            };
-                            setForm((f) => ({ ...f, variants: updated }));
-                          }}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                  {form.variants.length === 0 && (
-                    <p className="text-xs text-dark-400 text-center py-2">
-                      No variants added yet
-                    </p>
-                  )}
-                </div>
-              )}
+                <VariantEditor
+                  category={category}
+                  variants={form.variants}
+                  onChange={(variants) => setForm((f) => ({ ...f, variants }))}
+                />
+              )}                         
+            
 
               {/* Tags */}
               <div>

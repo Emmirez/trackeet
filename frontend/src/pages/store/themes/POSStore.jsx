@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { optimizeImg } from "../../../utils/image.js";
 import {
   Search,
   ExternalLink,
@@ -12,6 +13,8 @@ import {
 } from "lucide-react";
 import StoreHeader from "../components/StoreHeader.jsx";
 import StoreProductModal from "../components/StoreProductModal.jsx";
+import LoadMoreButton from "../components/LoadMoreButton.jsx";
+import useLoadMore from "../../../hooks/useLoadMore.js";
 
 const fmtN = (n) => "₦" + (n || 0).toLocaleString("en-NG");
 
@@ -65,6 +68,14 @@ export default function POSStore({
     const matchCategory = !activeCategory || p.category === activeCategory;
     return matchSearch && matchCategory;
   });
+
+  const {
+    visible: visibleProducts,
+    hasMore,
+    loadMore,
+    shown,
+    total,
+  } = useLoadMore(filtered, 16);
 
   const availableServices = products.filter((p) => p.inStock).length;
 
@@ -182,7 +193,7 @@ export default function POSStore({
           </div>
         ) : (
           <div className="space-y-3">
-            {filtered.map((p) => {
+            {visibleProducts.map((p) => {
               const Icon = getServiceIcon(p.name);
               return (
                 <div
@@ -291,7 +302,7 @@ export default function POSStore({
                         className="flex items-center gap-1.5 bg-green-500 text-white text-xs font-bold px-3 py-1.5 rounded-xl hover:bg-green-600 shadow-sm"
                       >
                         <img
-                          src="https://upload.wikimedia.org/wikipedia/commons/6/6b/WhatsApp.svg"
+                          src="/whatsapp.svg"
                           className="w-3.5 h-3.5"
                           alt="WA"
                         />
@@ -302,6 +313,14 @@ export default function POSStore({
                 </div>
               );
             })}
+            <LoadMoreButton
+              hasMore={hasMore}
+              onClick={loadMore}
+              shown={shown}
+              total={total}
+              color={store?.primaryColor || undefined}
+              className="col-span-2"
+            />
           </div>
         )}
 
@@ -329,8 +348,6 @@ export default function POSStore({
             ))}
           </div>
         </div>
-
-        
       </div>
 
       <StoreProductModal

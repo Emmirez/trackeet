@@ -1,4 +1,5 @@
 import { useParams } from "react-router-dom";
+import { optimizeImg } from "../../utils/image.js";
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { productAPI } from "../../services/api.js";
@@ -202,7 +203,7 @@ function StoreContent({
   };
 
   const handleProductShare = (product) => {
-    const productUrl = `${window.location.origin}/store/${store.storeName}`;
+    const productUrl = `${window.location.origin}/store/${store.storeName}/product/${product._id}`;    
     const imageText =
       product.images?.length > 0
         ? `\n\n🖼️ *Product Photos:*\n${product.images
@@ -299,7 +300,8 @@ function StoreContent({
                   <div className="w-16 h-16 rounded-xl overflow-hidden bg-gray-100">
                     {p.images?.[0] ? (
                       <img
-                        src={p.images[0]}
+                        src={optimizeImg(p.images[0], 500)}
+                        loading="lazy"
                         alt={p.name}
                         className="w-full h-full object-cover"
                       />

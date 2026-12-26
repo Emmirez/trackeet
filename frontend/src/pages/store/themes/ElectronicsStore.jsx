@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { optimizeImg } from "../../../utils/image.js";
 import {
   Search,
   Package,
@@ -9,6 +10,8 @@ import {
 } from "lucide-react";
 import StoreHeader from "../components/StoreHeader.jsx";
 import StoreProductModal from "../components/StoreProductModal.jsx";
+import LoadMoreButton from "../components/LoadMoreButton.jsx";
+import useLoadMore from "../../../hooks/useLoadMore.js";
 import { useCart } from "../../../context/CartContext.jsx";
 import toast from "react-hot-toast";
 
@@ -65,6 +68,13 @@ export default function ElectronicsStore({
               : true;
     return matchSearch && matchCategory && matchBrand && matchTab;
   });
+  const {
+    visible: visibleProducts,
+    hasMore,
+    loadMore,
+    shown,
+    total,
+  } = useLoadMore(filtered, 16);
 
   return (
     <div
@@ -172,7 +182,7 @@ export default function ElectronicsStore({
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-3">
-            {filtered.map((p) => (
+            {visibleProducts.map((p) => (
               <div
                 key={p._id}
                 onClick={() => {
@@ -184,7 +194,8 @@ export default function ElectronicsStore({
                 <div className="relative aspect-square bg-slate-700">
                   {p.images?.[0] ? (
                     <img
-                      src={p.images[0]}
+                      src={optimizeImg(p.images[0], 500)}
+                      loading="lazy"
                       alt={p.name}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
@@ -310,7 +321,7 @@ export default function ElectronicsStore({
                           className="w-8 h-8 bg-green-500 rounded-xl flex items-center justify-center hover:bg-green-600 shadow-sm"
                         >
                           <img
-                            src="https://upload.wikimedia.org/wikipedia/commons/6/6b/WhatsApp.svg"
+                            src="/whatsapp.svg"
                             className="w-4 h-4"
                             alt="WA"
                           />
@@ -321,10 +332,17 @@ export default function ElectronicsStore({
                 </div>
               </div>
             ))}
+            <LoadMoreButton
+              hasMore={hasMore}
+              onClick={loadMore}
+              shown={shown}
+              total={total}
+              color={store?.primaryColor || undefined}
+              dark
+              className="col-span-2"
+            />
           </div>
         )}
-
-        
       </div>
 
       <StoreProductModal

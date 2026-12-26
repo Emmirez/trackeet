@@ -447,11 +447,7 @@ export default function WhatsAppPage() {
         <div className="flex flex-col items-center text-center gap-4 py-4">
           <div className="relative">
             <div className="w-20 h-20 bg-[#25D366] rounded-3xl flex items-center justify-center shadow-lg">
-              <img
-                src="https://upload.wikimedia.org/wikipedia/commons/6/6b/WhatsApp.svg"
-                className="w-12 h-12"
-                alt="WhatsApp"
-              />
+              <img src="/whatsapp.svg" className="w-12 h-12" alt="WhatsApp" />
             </div>
             <div
               className={`absolute -bottom-1 -right-1 w-6 h-6 rounded-full border-2 border-white flex items-center justify-center ${connected ? "bg-success" : "bg-danger"}`}

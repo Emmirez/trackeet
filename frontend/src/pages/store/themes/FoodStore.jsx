@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { optimizeImg } from "../../../utils/image.js";
 import {
   Search,
   Package,
@@ -9,6 +10,8 @@ import {
 } from "lucide-react";
 import StoreHeader from "../components/StoreHeader.jsx";
 import StoreProductModal from "../components/StoreProductModal.jsx";
+import LoadMoreButton from "../components/LoadMoreButton.jsx";
+import useLoadMore from "../../../hooks/useLoadMore.js";
 import { useCart } from "../../../context/CartContext.jsx";
 import toast from "react-hot-toast";
 
@@ -29,7 +32,7 @@ export default function FoodStore({
   isWishlisted,
   storeName,
   defaultProduct,
-  Heart
+  Heart,
 }) {
   const [search, setSearch] = useState("");
   const [activeCategory, setActiveCategory] = useState("");
@@ -48,6 +51,14 @@ export default function FoodStore({
     const matchCategory = !activeCategory || p.category === activeCategory;
     return matchSearch && matchCategory;
   });
+
+  const {
+    visible: visibleProducts,
+    hasMore,
+    loadMore,
+    shown,
+    total,
+  } = useLoadMore(filtered, 16);
 
   const bestSellers = products.filter((p) => p.isBestSeller).slice(0, 4);
   const chefSpecials = products.filter((p) => p.isFeatured).slice(0, 4);
@@ -121,7 +132,8 @@ export default function FoodStore({
                   <div className="relative h-28 bg-orange-50">
                     {p.images?.[0] ? (
                       <img
-                        src={p.images[0]}
+                        src={optimizeImg(p.images[0], 500)}
+                        loading="lazy"
                         alt={p.name}
                         className="w-full h-full object-cover"
                       />
@@ -197,7 +209,7 @@ export default function FoodStore({
                           className="w-7 h-7 bg-green-500 rounded-lg flex items-center justify-center hover:bg-green-600"
                         >
                           <img
-                            src="https://upload.wikimedia.org/wikipedia/commons/6/6b/WhatsApp.svg"
+                            src="/whatsapp.svg"
                             className="w-3.5 h-3.5"
                             alt="WA"
                           />
@@ -252,7 +264,8 @@ export default function FoodStore({
                     <div className="relative h-28 bg-orange-50">
                       {p.images?.[0] ? (
                         <img
-                          src={p.images[0]}
+                          src={optimizeImg(p.images[0], 500)}
+                          loading="lazy"
                           alt={p.name}
                           className="w-full h-full object-cover"
                         />
@@ -328,7 +341,7 @@ export default function FoodStore({
                             className="w-7 h-7 bg-green-500 rounded-lg flex items-center justify-center hover:bg-green-600"
                           >
                             <img
-                              src="https://upload.wikimedia.org/wikipedia/commons/6/6b/WhatsApp.svg"
+                              src="/whatsapp.svg"
                               className="w-3.5 h-3.5"
                               alt="WA"
                             />
@@ -357,7 +370,7 @@ export default function FoodStore({
           </div>
         ) : (
           <div className="space-y-3">
-            {filtered.map((p) => (
+            {visibleProducts.map((p) => (
               <div
                 key={p._id}
                 onClick={() => {
@@ -370,7 +383,8 @@ export default function FoodStore({
                   <div className="relative w-24 h-24 rounded-xl overflow-hidden bg-orange-50 flex-shrink-0">
                     {p.images?.[0] ? (
                       <img
-                        src={p.images[0]}
+                        src={optimizeImg(p.images[0], 500)}
+                        loading="lazy"
                         alt={p.name}
                         className="w-full h-full object-cover"
                       />
@@ -471,7 +485,7 @@ export default function FoodStore({
                             className="flex items-center gap-1.5 bg-green-500 text-white text-xs font-bold px-3 py-1.5 rounded-xl hover:bg-green-600 shadow-sm"
                           >
                             <img
-                              src="https://upload.wikimedia.org/wikipedia/commons/6/6b/WhatsApp.svg"
+                              src="/whatsapp.svg"
                               className="w-3.5 h-3.5"
                               alt="WA"
                             />{" "}
@@ -492,6 +506,14 @@ export default function FoodStore({
                 )}
               </div>
             ))}
+            <LoadMoreButton
+              hasMore={hasMore}
+              onClick={loadMore}
+              shown={shown}
+              total={total}
+              color={store?.primaryColor || undefined}
+              className="col-span-2"
+            />
           </div>
         )}
 
@@ -501,8 +523,6 @@ export default function FoodStore({
             Click any item then tap "Order via WhatsApp" to place your order
           </p>
         </div>
-
-       
       </div>
 
       <StoreProductModal

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { optimizeImg } from "../../../utils/image.js";
 import {
   Search,
   Package,
@@ -9,6 +10,8 @@ import {
 } from "lucide-react";
 import StoreHeader from "../components/StoreHeader.jsx";
 import StoreProductModal from "../components/StoreProductModal.jsx";
+import LoadMoreButton from "../components/LoadMoreButton.jsx";
+import useLoadMore from "../../../hooks/useLoadMore.js";
 import { useCart } from "../../../context/CartContext.jsx";
 import toast from "react-hot-toast";
 
@@ -57,6 +60,13 @@ export default function FurnitureStore({
             : true;
     return matchSearch && matchCategory && matchTab;
   });
+  const {
+    visible: visibleProducts,
+    hasMore,
+    loadMore,
+    shown,
+    total,
+  } = useLoadMore(filtered, 16);
 
   return (
     <div
@@ -174,7 +184,7 @@ export default function FurnitureStore({
           </div>
         ) : (
           <div className="space-y-4">
-            {filtered.map((p) => (
+            {visibleProducts.map((p) => (
               <div
                 key={p._id}
                 onClick={() => {
@@ -187,7 +197,8 @@ export default function FurnitureStore({
                 <div className="relative h-48 bg-amber-50">
                   {p.images?.[0] ? (
                     <img
-                      src={p.images[0]}
+                      src={optimizeImg(p.images[0], 500)}
+                      loading="lazy"
                       alt={p.name}
                       className="w-full h-full object-cover"
                     />
@@ -320,11 +331,7 @@ export default function FurnitureStore({
                         }}
                         className="flex-1 flex items-center justify-center gap-2 bg-green-500 text-white text-sm font-bold py-2.5 rounded-xl hover:bg-green-600 transition-colors shadow-sm"
                       >
-                        <img
-                          src="https://upload.wikimedia.org/wikipedia/commons/6/6b/WhatsApp.svg"
-                          className="w-4 h-4"
-                          alt="WA"
-                        />
+                        <img src="/whatsapp.svg" className="w-4 h-4" alt="WA" />
                         Enquire via WhatsApp
                       </button>
                     </div>
@@ -332,10 +339,16 @@ export default function FurnitureStore({
                 </div>
               </div>
             ))}
+            <LoadMoreButton
+              hasMore={hasMore}
+              onClick={loadMore}
+              shown={shown}
+              total={total}
+              color={store?.primaryColor || undefined}
+              className="col-span-2"
+            />
           </div>
         )}
-
-       
       </div>
 
       <StoreProductModal

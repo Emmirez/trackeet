@@ -138,11 +138,7 @@ const PHONE_SCREENS = [
   // Screen 3 — WhatsApp Auto
   <div className="w-full h-full bg-gray-50 flex flex-col">
     <div className="bg-[#075E54] px-4 py-3 flex items-center gap-2">
-      <img
-        src="https://upload.wikimedia.org/wikipedia/commons/6/6b/WhatsApp.svg"
-        className="w-5 h-5"
-        alt="WA"
-      />
+      <img src="/whatsapp.svg" className="w-5 h-5" alt="WA" />
       <span className="text-xs font-bold text-white">WhatsApp Automation</span>
     </div>
     <div className="p-3 space-y-2 flex-1 overflow-hidden bg-[#ECE5DD]">
@@ -411,7 +407,7 @@ export default function DemoSection() {
                     </div>
                   ) : (
                     <img
-                      src="https://upload.wikimedia.org/wikipedia/commons/6/6b/WhatsApp.svg"
+                      src="/whatsapp.svg"
                       className="w-7 h-7 flex-shrink-0"
                       alt="WA"
                     />

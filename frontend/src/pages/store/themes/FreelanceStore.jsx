@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { optimizeImg } from "../../../utils/image.js";
 import {
   Search,
   ExternalLink,
@@ -10,6 +11,8 @@ import {
 } from "lucide-react";
 import StoreHeader from "../components/StoreHeader.jsx";
 import StoreProductModal from "../components/StoreProductModal.jsx";
+import LoadMoreButton from "../components/LoadMoreButton.jsx";
+import useLoadMore from "../../../hooks/useLoadMore.js";
 
 const fmtN = (n) => "₦" + (n || 0).toLocaleString("en-NG");
 const PACKAGE_COLORS = {
@@ -61,6 +64,13 @@ export default function FreelanceStore({
     const matchCategory = !activeCategory || p.category === activeCategory;
     return matchSearch && matchCategory;
   });
+  const {
+    visible: visibleProducts,
+    hasMore,
+    loadMore,
+    shown,
+    total,
+  } = useLoadMore(filtered, 16);
 
   return (
     <div
@@ -155,7 +165,7 @@ export default function FreelanceStore({
           </div>
         ) : (
           <div className="space-y-4">
-            {filtered.map((p) => {
+            {visibleProducts.map((p) => {
               const pkg = p.attributes?.package;
               const pkgStyle = PACKAGE_COLORS[pkg] || PACKAGE_COLORS.Basic;
               return (
@@ -182,7 +192,8 @@ export default function FreelanceStore({
                     {p.images?.[0] && (
                       <div className="w-20 h-20 rounded-xl overflow-hidden bg-gray-100 flex-shrink-0">
                         <img
-                          src={p.images[0]}
+                          src={optimizeImg(p.images[0], 500)}
+                          loading="lazy"
                           alt={p.name}
                           className="w-full h-full object-cover"
                         />
@@ -245,7 +256,7 @@ export default function FreelanceStore({
                         className="mt-3 flex items-center gap-1.5 bg-green-500 text-white text-xs font-bold px-4 py-2 rounded-xl hover:bg-green-600 shadow-sm"
                       >
                         <img
-                          src="https://upload.wikimedia.org/wikipedia/commons/6/6b/WhatsApp.svg"
+                          src="/whatsapp.svg"
                           className="w-3.5 h-3.5"
                           alt="WA"
                         />{" "}
@@ -256,10 +267,16 @@ export default function FreelanceStore({
                 </div>
               );
             })}
+            <LoadMoreButton
+              hasMore={hasMore}
+              onClick={loadMore}
+              shown={shown}
+              total={total}
+              color={store?.primaryColor || undefined}
+              className="col-span-2"
+            />
           </div>
         )}
-
-        
       </div>
 
       <StoreProductModal

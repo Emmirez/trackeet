@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { useCart } from "../../../context/CartContext.jsx";
 import { useState } from "react";
+import { optimizeImg } from "../../../utils/image.js";
 import axios from "axios";
 
 const fmtN = (n) => "₦" + (n || 0).toLocaleString("en-NG");
@@ -123,7 +124,8 @@ export default function CartDrawer({
                 >
                   {item.images?.[0] ? (
                     <img
-                      src={item.images[0]}
+                      src={optimizeImg(item.images[0], 200)}
+                      loading="lazy"
                       alt={item.name}
                       className="w-full h-full object-cover"
                     />
@@ -285,11 +287,7 @@ export default function CartDrawer({
               }}
               className="w-full flex items-center justify-center gap-3 bg-green-500 hover:bg-green-600 text-white py-4 rounded-2xl font-bold text-base transition-colors shadow-lg"
             >
-              <img
-                src="https://upload.wikimedia.org/wikipedia/commons/6/6b/WhatsApp.svg"
-                className="w-6 h-6"
-                alt="WA"
-              />
+              <img src="/whatsapp.svg" className="w-6 h-6" alt="WA" />
               Order via WhatsApp
             </button>
           </div>

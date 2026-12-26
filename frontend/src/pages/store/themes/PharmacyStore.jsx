@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { optimizeImg } from "../../../utils/image.js";
 import {
   Search,
   ExternalLink,
@@ -8,6 +9,8 @@ import {
 } from "lucide-react";
 import StoreHeader from "../components/StoreHeader.jsx";
 import StoreProductModal from "../components/StoreProductModal.jsx";
+import LoadMoreButton from "../components/LoadMoreButton.jsx";
+import useLoadMore from "../../../hooks/useLoadMore.js";
 import { useCart } from "../../../context/CartContext.jsx";
 import toast from "react-hot-toast";
 
@@ -48,6 +51,14 @@ export default function PharmacyStore({
     const matchRx = !rxOnly || p.attributes?.prescription === true;
     return matchSearch && matchCategory && matchRx;
   });
+
+  const {
+    visible: visibleProducts,
+    hasMore,
+    loadMore,
+    shown,
+    total,
+  } = useLoadMore(filtered, 16);
 
   return (
     <div
@@ -150,7 +161,7 @@ export default function PharmacyStore({
           </div>
         ) : (
           <div className="space-y-3">
-            {filtered.map((p) => (
+            {visibleProducts.map((p) => (
               <div
                 key={p._id}
                 onClick={() => {
@@ -163,7 +174,8 @@ export default function PharmacyStore({
                   <div className="relative w-16 h-16 rounded-xl overflow-hidden bg-teal-50 flex-shrink-0">
                     {p.images?.[0] ? (
                       <img
-                        src={p.images[0]}
+                        src={optimizeImg(p.images[0], 500)}
+                        loading="lazy"
                         alt={p.name}
                         className="w-full h-full object-cover"
                       />
@@ -269,7 +281,7 @@ export default function PharmacyStore({
                             className="flex items-center gap-1.5 bg-green-500 text-white text-xs font-bold px-3 py-1.5 rounded-xl hover:bg-green-600 shadow-sm"
                           >
                             <img
-                              src="https://upload.wikimedia.org/wikipedia/commons/6/6b/WhatsApp.svg"
+                              src="/whatsapp.svg"
                               className="w-3.5 h-3.5"
                               alt="WA"
                             />{" "}
@@ -282,10 +294,16 @@ export default function PharmacyStore({
                 </div>
               </div>
             ))}
+            <LoadMoreButton
+              hasMore={hasMore}
+              onClick={loadMore}
+              shown={shown}
+              total={total}
+              color={store?.primaryColor || undefined}
+              className="col-span-2"
+            />
           </div>
         )}
-
-       
       </div>
 
       <StoreProductModal
