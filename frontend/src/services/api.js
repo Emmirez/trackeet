@@ -81,6 +81,7 @@ export const customerAPI = {
   update: (id, d) => api.put(`/customers/${id}`, d),
   delete: (id) => api.delete(`/customers/${id}`),
   import: (d) => api.post("/customers/import", d),
+  deleteMany: (ids) => api.post("/customers/delete-many", { ids }),
 };
 
 export const whatsappAPI = {

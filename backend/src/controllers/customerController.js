@@ -164,3 +164,26 @@ export const importCustomers = asyncHandler(async (req, res) => {
 
   res.json({ success: true, ...results });
 });
+
+
+// Delete many customers at once (only the owner's own)
+export const deleteManyCustomers = asyncHandler(async (req, res) => {
+  const ids = Array.isArray(req.body.ids)
+    ? [...new Set(req.body.ids.map(String))].filter((id) => /^[a-f\d]{24}$/i.test(id))
+    : [];
+  if (!ids.length) throw new AppError("Select at least one customer", 400);
+  if (ids.length > 1000) throw new AppError("You can delete up to 1,000 customers at a time", 400);
+
+  const { deletedCount } = await Customer.deleteMany({ _id: { $in: ids }, user: req.user._id });
+
+  await logActivity({
+    userId: req.user._id,
+    action: "Deleted customers",
+    entity: "customer",
+    details: `${deletedCount} customers`,
+    ip: req.ip,
+    userName: `${req.user.firstName} ${req.user.lastName}`,
+  });
+
+  res.json({ success: true, deleted: deletedCount });
+});

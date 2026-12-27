@@ -14,6 +14,9 @@ import {
   Download,
   CheckCircle,
   Contact,
+  Check,
+  Trash2,
+  ListChecks,
 } from "lucide-react";
 import { customerAPI } from "../../services/api.js";
 import { fmt, getInitials, avatarColor } from "../../utils/helpers.js";
@@ -111,6 +114,34 @@ export default function CustomersPage() {
   const [csvError, setCsvError] = useState("");
   const [importing, setImporting] = useState(false);
   const [importResult, setImportResult] = useState(null);
+
+  // Select & delete many
+  const [selectMode, setSelectMode] = useState(false);
+  const [selected, setSelected] = useState(() => new Set());
+  const [confirmBulk, setConfirmBulk] = useState(false);
+
+  const exitSelect = () => {
+    setSelectMode(false);
+    setSelected(new Set());
+    setConfirmBulk(false);
+  };
+  const toggleSelect = (id) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
+
+  const { mutate: deleteMany, isPending: deletingMany } = useMutation({
+    mutationFn: (ids) => customerAPI.deleteMany(ids),
+    onSuccess: (res) => {
+      const n = res.data?.deleted ?? selected.size;
+      toast.success(`${n} customer${n === 1 ? "" : "s"} deleted`);
+      qc.invalidateQueries(["customers"]);
+      exitSelect();
+    },
+    onError: (err) => toast.error(err.response?.data?.message || "Couldn't delete customers"),
+  });
 
   const { mutate: importCustomers } = useMutation({
     mutationFn: customerAPI.import,
@@ -349,6 +380,19 @@ export default function CustomersPage() {
     <div className="space-y-5 animate-fade-in">
       <div className="section-header">
         <div className="flex gap-2">
+          {(data?.customers || []).length > 0 && (
+            <button
+              onClick={() => (selectMode ? exitSelect() : setSelectMode(true))}
+              className={`btn flex-shrink-0 btn-sm ${
+                selectMode
+                  ? "btn-primary"
+                  : "btn-ghost border border-dark-200 dark:border-gray-700"
+              }`}
+            >
+              {selectMode ? <X size={16} /> : <ListChecks size={16} />}
+              {selectMode ? "Cancel" : "Select"}
+            </button>
+          )}
           <button
             onClick={() => setShowImport(true)}
             className="btn btn-ghost flex-shrink-0 border border-dark-200 dark:border-gray-700 btn-sm"
@@ -404,17 +448,39 @@ export default function CustomersPage() {
           </div>
         ) : (
           <div className="divide-y divide-dark-100 dark:divide-gray-700/30">
-            {customers.map((c) => (
-              <Link
+            {customers.map((c) => {
+              const isSelected = selected.has(c._id);
+              const Row = selectMode ? "button" : Link;
+              const rowProps = selectMode
+                ? { type: "button", onClick: () => toggleSelect(c._id) }
+                : { to: `/dashboard/customers/${c._id}` };
+              return (
+              <Row
                 key={c._id}
-                to={`/dashboard/customers/${c._id}`}
-                className="flex items-center gap-3 p-4 hover:bg-gray-50 dark:hover:bg-gray-800/20 transition-colors group"
+                {...rowProps}
+                className={`w-full text-left flex items-center gap-3 p-4 transition-colors group ${
+                  isSelected
+                    ? "bg-primary-light/60 dark:bg-primary/10"
+                    : "hover:bg-gray-50 dark:hover:bg-gray-800/20"
+                }`}
               >
-                <div
-                  className={`avatar w-11 h-11 text-sm flex-shrink-0 ${avatarColor(c.name || "")}`}
-                >
-                  {getInitials(c.name || "?")}
-                </div>
+                {selectMode ? (
+                  <div
+                    className={`w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0 border-2 transition-all ${
+                      isSelected
+                        ? "bg-primary border-primary text-white"
+                        : "border-dark-200 dark:border-gray-600"
+                    }`}
+                  >
+                    {isSelected && <Check size={20} />}
+                  </div>
+                ) : (
+                  <div
+                    className={`avatar w-11 h-11 text-sm flex-shrink-0 ${avatarColor(c.name || "")}`}
+                  >
+                    {getInitials(c.name || "?")}
+                  </div>
+                )}
                 <div className="flex-1 min-w-0">
                   <p className="font-semibold text-sm text-dark dark:text-white">
                     {c.name}
@@ -433,11 +499,89 @@ export default function CustomersPage() {
                     </p>
                   )}
                 </div>
-              </Link>
-            ))}
+              </Row>
+              );
+            })}
           </div>
         )}
       </div>
+
+      {/* Select & delete bar */}
+      {selectMode && (
+        <div className="fixed left-4 right-4 bottom-20 lg:bottom-6 lg:left-auto lg:right-8 lg:w-[420px] z-40">
+          <div className="bg-white dark:bg-surface rounded-2xl shadow-2xl ring-1 ring-dark-200 dark:ring-gray-700 p-3 flex items-center gap-2">
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-bold text-dark dark:text-white">
+                {selected.size} selected
+              </p>
+              <button
+                type="button"
+                onClick={() =>
+                  setSelected(
+                    selected.size === customers.length && customers.length > 0
+                      ? new Set()
+                      : new Set(customers.map((c) => c._id)),
+                  )
+                }
+                className="text-xs font-semibold text-primary"
+              >
+                {selected.size === customers.length && customers.length > 0
+                  ? "Unselect all"
+                  : `Select all (${customers.length})`}
+              </button>
+            </div>
+            <button
+              type="button"
+              disabled={!selected.size}
+              onClick={() => setConfirmBulk(true)}
+              className="btn btn-sm bg-danger text-white hover:opacity-90 disabled:opacity-40"
+            >
+              <Trash2 size={15} /> Delete
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Confirm delete many */}
+      {confirmBulk && (
+        <div
+          className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
+          onClick={() => !deletingMany && setConfirmBulk(false)}
+        >
+          <div
+            className="bg-white dark:bg-surface rounded-3xl w-full max-w-sm p-6 text-center space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="w-14 h-14 rounded-full bg-danger-light flex items-center justify-center mx-auto">
+              <Trash2 size={26} className="text-danger" />
+            </div>
+            <div>
+              <h3 className="font-bold text-dark dark:text-white">
+                Delete {selected.size} customer{selected.size === 1 ? "" : "s"}?
+              </h3>
+              <p className="text-sm text-dark-400 mt-1">
+                This can't be undone. Invoices you've already sent to them won't be deleted.
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <button
+                onClick={() => setConfirmBulk(false)}
+                disabled={deletingMany}
+                className="btn btn-ghost flex-1"
+              >
+                Keep them
+              </button>
+              <button
+                onClick={() => deleteMany([...selected])}
+                disabled={deletingMany}
+                className="btn flex-1 bg-danger text-white hover:opacity-90"
+              >
+                {deletingMany ? "Deleting..." : "Delete"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {showModal && (
         <div className="modal-backdrop" onClick={() => setShowModal(false)}>
