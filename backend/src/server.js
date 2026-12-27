@@ -45,6 +45,7 @@ import { maintenanceCheck } from "./middleware/maintenance.js";
 import domainRoutes from "./routes/domains.js";
 import stockAlertRoutes from "./routes/stockAlerts.js";
 import marketingRoutes from "./routes/marketing.js";
+import helpRoutes from "./routes/help.js";
 import { isCustomDomainOrigin } from "./controllers/domainController.js";
 import feedbackRoutes from "./routes/feedback.js";
 
@@ -257,6 +258,7 @@ app.use("/api/checkout", checkoutRoutes);
 app.use("/api/domains", domainRoutes);
 app.use("/api/stock-alerts", stockAlertRoutes);
 app.use("/api/marketing", marketingRoutes);
+app.use("/api/help", helpRoutes);
 app.use("/api/recurring", recurringRoutes);
 app.use("/api/expenses", expenseRoutes);
 app.use("/api/sales", saleRoutes);

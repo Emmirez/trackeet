@@ -30,6 +30,7 @@ import {
 import useAuthStore from "../store/authStore.js";
 import useThemeStore from "../store/themeStore.js";
 import { getInitials, avatarColor } from "../utils/helpers.js";
+import { LifeBuoy } from "lucide-react";
 import api from "../services/api.js";
 
 const NAV = [
@@ -38,6 +39,7 @@ const NAV = [
   { to: "/admin/payments", icon: Receipt, label: "Payments" },
   { to: "/admin/subscriptions", icon: CreditCard, label: "Subscriptions" },
   { to: "/admin/tickets", icon: Ticket, label: "Support Tickets" },
+  { to: "/admin/help", icon: LifeBuoy, label: "Help & Support" },
   { to: "/admin/broadcast", icon: Send, label: "Broadcast" },
   { to: "/admin/banners", icon: Megaphone, label: "Banners" },
   { to: "/admin/revenue", icon: BarChart3, label: "Revenue" },

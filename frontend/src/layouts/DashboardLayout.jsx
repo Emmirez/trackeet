@@ -46,6 +46,7 @@ import { notificationAPI } from "../services/api.js";
 import { dashboardBannerAPI } from "../services/api.js";
 import { useQueryClient } from "@tanstack/react-query";
 import FeedbackWidget from "../components/FeedbackWidget.jsx";
+import HelpWidget from "../components/HelpWidget.jsx";
 
 const NAV = [
   { to: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
@@ -634,6 +635,7 @@ export default function DashboardLayout() {
       </nav>
 
       <FeedbackWidget />
+      <HelpWidget />
     </div>
   );
 }

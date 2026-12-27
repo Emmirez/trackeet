@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import Navbar from "./Navbar.jsx";
 import Footer from "./Footer.jsx";
+import PublicHelpGuides from "./PublicHelpGuides.jsx";
 
 const CATEGORIES = [
   {
@@ -263,6 +264,8 @@ export default function HelpCenterPage() {
       </section>
 
       {/* Content */}
+      <PublicHelpGuides />
+
       <section className="py-16 bg-white dark:bg-dark">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           {search ? (

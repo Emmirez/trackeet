@@ -12,7 +12,8 @@ const platformSettingsSchema = new mongoose.Schema(
       flutterwave: { type: Boolean, default: true },
       bankTransfer: { type: Boolean, default: true },
     },
-    supportEmail: { type: String, default: "support@gettrackeet.com" },
+    supportEmail: { type: String, default: "hello@gettrackeet.com" },
+    supportWhatsApp: { type: String, default: "" }, // Help panel "Chat with us" number (234...
     smtpHost: { type: String, default: "" },
     smtpPort: { type: String, default: "587" },
     smtpUser: { type: String, default: "" },

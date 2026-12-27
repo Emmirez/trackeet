@@ -333,3 +333,15 @@ export const stockAlertAPI = {
   getSettings: () => api.get("/stock-alerts/settings"),
   updateSettings: (d) => api.put("/stock-alerts/settings", d),
 };
+
+export const helpAPI = {
+  list: (params) => api.get("/help/articles", { params }),
+  get: (slug) => api.get(`/help/articles/${slug}`),
+  feedback: (slug, helpful) => api.post(`/help/articles/${slug}/feedback`, { helpful }),
+  support: () => api.get("/help/support"),
+  adminList: () => api.get("/help/admin/articles"),
+  adminCreate: (d) => api.post("/help/admin/articles", d),
+  adminUpdate: (id, d) => api.put(`/help/admin/articles/${id}`, d),
+  adminDelete: (id) => api.delete(`/help/admin/articles/${id}`),
+  adminUpdateSupport: (d) => api.put("/help/admin/support", d),
+};

@@ -108,6 +108,7 @@ const AdminPromoCodesPage = lazyPage(() => import("./pages/admin/AdminPromoCodes
 const AdminFeedbackPage = lazyPage(() => import("./pages/admin/AdminFeedbackPage.jsx"));
 const AdminSystemHealthPage = lazyPage(() => import("./pages/admin/AdminSystemHealthPage.jsx"));
 const AdminChangelogPage = lazyPage(() => import("./pages/admin/AdminChangelogPage.jsx"));
+const AdminHelpPage = lazyPage(() => import("./pages/admin/AdminHelpPage.jsx"));
 
 const Guard = ({ children, roles }) => {
   const { user, token } = useAuthStore();
@@ -294,6 +295,7 @@ export default function App() {
             <Route path="feedback" element={<AdminFeedbackPage />} />
             <Route path="system-health" element={<AdminSystemHealthPage />} />
             <Route path="changelog" element={<AdminChangelogPage />} />
+            <Route path="help" element={<AdminHelpPage />} />
           </Route>
 
           <Route path="*" element={<ErrorPage />} />
