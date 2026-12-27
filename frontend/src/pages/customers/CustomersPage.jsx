@@ -19,6 +19,89 @@ import { customerAPI } from "../../services/api.js";
 import { fmt, getInitials, avatarColor } from "../../utils/helpers.js";
 import toast from "react-hot-toast";
 
+// Reads a whole CSV file into rows. Handles "quoted, values", "" escapes and
+// line breaks inside quotes (Google Contacts puts addresses on several lines).
+const parseCSV = (text) => {
+  const rows = [];
+  let row = [];
+  let cur = "";
+  let quoted = false;
+  const src = String(text).replace(/^\uFEFF/, "");
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i];
+    if (quoted) {
+      if (ch === '"' && src[i + 1] === '"') {
+        cur += '"';
+        i++;
+      } else if (ch === '"') quoted = false;
+      else cur += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === ",") {
+      row.push(cur.trim());
+      cur = "";
+    } else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && src[i + 1] === "\n") i++;
+      row.push(cur.trim());
+      if (row.some((c) => c)) rows.push(row);
+      row = [];
+      cur = "";
+    } else cur += ch;
+  }
+  row.push(cur.trim());
+  if (row.some((c) => c)) rows.push(row);
+  return rows;
+};
+
+// Excel drops the leading 0 (08012345678 → 8012345678) — put it back.
+// Google puts several numbers in one cell ("0801... ::: 0902...") — take the first.
+// +234 numbers are saved as 0... so duplicates are spotted.
+const fixPhone = (p = "") => {
+  let n = String(p).split(":::")[0].replace(/[^\d+]/g, "");
+  if (/^\+?234\d{10}$/.test(n)) n = "0" + n.slice(-10); // +2348012345678 → 08012345678
+  if (/^[789]\d{9}$/.test(n)) n = "0" + n;
+  return n;
+};
+
+// Finds the right columns in Trackeet's template, Google Contacts (old and new)
+// and Outlook CSV exports.
+const findColumns = (headers) => {
+  const h = headers.map((x) => x.toLowerCase().trim());
+  const find = (test) => h.findIndex(test);
+  const isLabel = (x) => x.includes("label") || x.includes("type");
+
+  return {
+    full: find((x) => ["name", "full name", "display name", "customer name"].includes(x)),
+    first: find((x) => x === "first name" || x === "given name"),
+    middle: find((x) => x === "middle name" || x === "additional name"),
+    last: find((x) => x === "last name" || x === "family name" || x === "surname"),
+    loose: find(
+      (x) =>
+        x.includes("name") &&
+        !/business|organi[sz]ation|company|file as|phonetic|nick|first|last|given|family|middle|additional|yomi/.test(x),
+    ),
+    phone: (() => {
+      const value = find((x) => (x.includes("phone") || x.includes("mobile")) && x.includes("value"));
+      if (value !== -1) return value;
+      const mobile = find((x) => x.includes("mobile") && !isLabel(x));
+      if (mobile !== -1) return mobile;
+      return find((x) => (x.includes("phone") || x.includes("tel") || x === "number") && !isLabel(x));
+    })(),
+    email: (() => {
+      const value = find((x) => (x.includes("e-mail") || x.includes("email")) && x.includes("value"));
+      if (value !== -1) return value;
+      return find((x) => (x.includes("e-mail") || x.includes("email")) && !isLabel(x));
+    })(),
+    business: find(
+      (x) =>
+        x.includes("business") ||
+        x === "company" ||
+        x === "organization name" ||
+        x === "organisation name" ||
+        x === "organization 1 - name",
+    ),
+  };
+};
+
 export default function CustomersPage() {
   const [search, setSearch] = useState("");
   const [showModal, setShowModal] = useState(false);
@@ -87,7 +170,7 @@ export default function CustomersPage() {
           if (name || phone) {
             contacts.push({
               name,
-              phone,
+              phone: fixPhone(phone),
               email: getEmail(),
               businessName: getOrg(),
             });
@@ -125,7 +208,7 @@ export default function CustomersPage() {
       const contacts = picked
         .map((c) => ({
           name: (c.name?.[0] || "").trim(),
-          phone: (c.tel?.[0] || "").replace(/[^\d+]/g, ""),
+          phone: fixPhone(c.tel?.[0]),
           email: (c.email?.[0] || "").trim(),
           businessName: "",
         }))
@@ -152,55 +235,69 @@ export default function CustomersPage() {
   const handleCSVUpload = (e) => {
     const file = e.target.files[0];
     if (!file) return;
+    e.target.value = ""; // lets the same file be picked again
 
-    if (file.name.endsWith(".vcf")) {
+    if (file.name.toLowerCase().endsWith(".vcf")) {
       handleVCFUpload(file);
       return;
     }
 
-    if (!file.name.endsWith(".csv"))
+    if (!file.name.toLowerCase().endsWith(".csv"))
       return toast.error("Please upload a .csv or .vcf file");
 
     const reader = new FileReader();
     reader.onload = (ev) => {
       try {
-        const text = ev.target.result;
-        const lines = text.split("\n").filter((l) => l.trim());
-        const headers = lines[0]
-          .toLowerCase()
-          .split(",")
-          .map((h) => h.trim().replace(/"/g, ""));
-
-        const nameIdx = headers.findIndex((h) => h.includes("name"));
-        const phoneIdx = headers.findIndex(
-          (h) => h.includes("phone") || h.includes("mobile"),
-        );
-        const emailIdx = headers.findIndex((h) => h.includes("email"));
-        const bizIdx = headers.findIndex((h) => h.includes("business"));
-
-        if (nameIdx === -1 || phoneIdx === -1) {
-          setCsvError('CSV must have "name" and "phone" columns');
+        const table = parseCSV(ev.target.result);
+        if (table.length < 2) {
+          setCsvError("The file is empty");
           setCsvData([]);
           return;
         }
 
-        const rows = lines
+        const col = findColumns(table[0]);
+        const hasName = col.full !== -1 || col.first !== -1 || col.last !== -1 || col.loose !== -1;
+        if (!hasName || col.phone === -1) {
+          setCsvError(
+            'Couldn\'t find name and phone columns. Use our template, or export from Google Contacts as "Google CSV" or "vCard".',
+          );
+          setCsvData([]);
+          return;
+        }
+
+        const cell = (row, i) => (i !== -1 ? row[i] || "" : "");
+        const rows = table
           .slice(1)
-          .map((line) => {
-            const cols = line.split(",").map((c) => c.trim().replace(/"/g, ""));
+          .map((r) => {
+            const businessName = cell(r, col.business);
+            let name = cell(r, col.full);
+            if (!name) {
+              name = [cell(r, col.first), cell(r, col.middle), cell(r, col.last)]
+                .filter(Boolean)
+                .join(" ");
+            }
+            if (!name) name = cell(r, col.loose);
+            if (!name) name = businessName;
             return {
-              name: cols[nameIdx] || "",
-              phone: cols[phoneIdx] || "",
-              email: emailIdx !== -1 ? cols[emailIdx] || "" : "",
-              businessName: bizIdx !== -1 ? cols[bizIdx] || "" : "",
+              name: name.trim(),
+              phone: fixPhone(cell(r, col.phone)),
+              email: cell(r, col.email).split(":::")[0].trim(),
+              businessName,
             };
           })
           .filter((r) => r.name || r.phone);
 
+        if (!rows.length) {
+          setCsvError("No contacts found in this file");
+          setCsvData([]);
+          return;
+        }
+
         setCsvData(rows);
         setCsvError("");
+        toast.success(`Found ${rows.length} contacts!`);
       } catch (err) {
-        setCsvError("Failed to parse CSV file");
+        setCsvError("Failed to read the CSV file");
         setCsvData([]);
       }
     };
@@ -556,8 +653,8 @@ export default function CustomersPage() {
                       </p>
                     </div>
                     <p className="text-xs text-dark-400 mt-2">
-                      Export from Google Contacts →{" "}
-                      <strong>contacts.google.com</strong> → Export
+                      From Google Contacts: <strong>contacts.google.com</strong> → Export →{" "}
+                      <strong>vCard</strong> or <strong>Google CSV</strong>
                     </p>
                   </div>
 
@@ -565,13 +662,21 @@ export default function CustomersPage() {
                   <button
                     onClick={() => {
                       const csv =
-                        "name,phone,email,businessName\nAmaka Obi,08012345678,amaka@gmail.com,Amaka Fashion\nJohn Doe,08098765432,,";
-                      const blob = new Blob([csv], { type: "text/csv" });
+                        "\uFEFF" + // lets Excel read ₦, accents and emojis correctly
+                        [
+                          "name,phone,email,businessName",
+                          "Amaka Obi,08012345678,amaka@gmail.com,Amaka Fashion",
+                          '"Tunde Bakare",08098765432,,"Bakare Foods, Warri"',
+                        ].join("\r\n");
+                      const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
                       const url = URL.createObjectURL(blob);
                       const a = document.createElement("a");
                       a.href = url;
                       a.download = "trackeet-customers-template.csv";
+                      document.body.appendChild(a); // needed on some phones/browsers
                       a.click();
+                      a.remove();
+                      setTimeout(() => URL.revokeObjectURL(url), 1000);
                     }}
                     className="btn btn-ghost border border-dark-200 dark:border-gray-700 btn-sm w-full"
                   >
