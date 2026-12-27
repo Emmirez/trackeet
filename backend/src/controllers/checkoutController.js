@@ -26,7 +26,8 @@ const getOrCreateSettings = async (userId) => {
   return s;
 };
 
-const isReady = (s) => !!(s?.payout?.subaccountCode && (s.pickupEnabled || s.deliveryEnabled));
+const isReady = (s) =>
+  !!(s?.payout?.subaccountCode && (s.pickupEnabled || s.deliveryEnabled || s.parkPickupEnabled));
 
 const money = (v) => {
   if (v === "" || v === null || v === undefined) return 0;
@@ -63,6 +64,9 @@ export const updateCheckoutSettings = asyncHandler(async (req, res) => {
   if (b.sameStateFee !== undefined) s.sameStateFee = money(b.sameStateFee);
   if (b.otherStatesFee !== undefined) s.otherStatesFee = money(b.otherStatesFee);
   if (b.deliverOtherStates !== undefined) s.deliverOtherStates = !!b.deliverOtherStates;
+  if (b.parkPickupEnabled !== undefined) s.parkPickupEnabled = !!b.parkPickupEnabled;
+  if (b.parkPickupFee !== undefined) s.parkPickupFee = money(b.parkPickupFee);
+  if (b.payRiderEnabled !== undefined) s.payRiderEnabled = !!b.payRiderEnabled;
   if (b.remindUnpaid !== undefined) s.remindUnpaid = !!b.remindUnpaid;
   if (b.freeDeliveryAbove !== undefined) {
     s.freeDeliveryAbove = b.freeDeliveryAbove ? money(b.freeDeliveryAbove) : null;
@@ -80,8 +84,11 @@ export const updateCheckoutSettings = asyncHandler(async (req, res) => {
   if (s.pickupEnabled && !s.pickupAddress) {
     throw new AppError("Add a pickup address, or turn pickup off", 400);
   }
-  if (!s.pickupEnabled && !s.deliveryEnabled) {
-    throw new AppError("Turn on pickup or delivery (or both)", 400);
+  if (s.parkPickupEnabled && !s.storeState) {
+    throw new AppError("Set your store's state to offer park pickup", 400);
+  }
+  if (!s.pickupEnabled && !s.deliveryEnabled && !s.parkPickupEnabled) {
+    throw new AppError("Turn on at least one: pickup, home delivery or park pickup", 400);
   }
 
   await s.save();
@@ -164,6 +171,9 @@ export const getCheckoutOptions = asyncHandler(async (req, res) => {
       deliverOtherStates: s.deliverOtherStates,
       stateFees: s.stateFees,
       freeDeliveryAbove: s.freeDeliveryAbove,
+      parkPickupEnabled: !!s.parkPickupEnabled,
+      parkPickupFee: s.parkPickupFee || 0,
+      payRiderEnabled: !!s.payRiderEnabled,
     },
   });
 });
@@ -185,8 +195,13 @@ export const initializeCheckout = asyncHandler(async (req, res) => {
   if (!name) throw new AppError("Enter your name", 400);
   if (!/^234\d{10}$/.test(phone)) throw new AppError("Enter a valid Nigerian phone number", 400);
   if (!/^\S+@\S+\.\S+$/.test(email)) throw new AppError("Enter a valid email for your receipt", 400);
-  if (delivery.method !== "pickup" && !String(delivery.address || "").trim()) {
+  const method = ["pickup", "park"].includes(delivery.method) ? delivery.method : "delivery";
+  delivery.method = method;
+  if (method === "delivery" && !String(delivery.address || "").trim()) {
     throw new AppError("Enter your delivery address", 400);
+  }
+  if (method === "park" && !String(delivery.parkName || "").trim()) {
+    throw new AppError("Enter the park or terminal you'll collect from", 400);
   }
   if (!Array.isArray(items) || !items.length) throw new AppError("Your cart is empty", 400);
 
@@ -236,7 +251,11 @@ export const initializeCheckout = asyncHandler(async (req, res) => {
     throw new AppError(e.message, 400);
   }
 
-  const amountDue = subtotal - discount + quote.fee; // goods + delivery
+  // Pay rider: the delivery fee is paid in cash on delivery, so it stays out of Paystack and commission
+  const riderFee =
+    method === "delivery" && s.payRiderEnabled && delivery.payRider && quote.fee > 0 ? quote.fee : 0;
+  const paidDeliveryFee = quote.fee - riderFee;
+  const amountDue = subtotal - discount + paidDeliveryFee; // goods + delivery paid online
   if (amountDue < 100) throw new AppError("Order total is too small for online payment", 400);
   const platformFee = Math.round(amountDue * platformFeeRate(owner.plan));
   const { total: grandTotal, fee: processingFee } = passPaystackFee(amountDue);
@@ -254,15 +273,19 @@ export const initializeCheckout = asyncHandler(async (req, res) => {
     items: orderItems,
     discount,
     couponCode: appliedCode,
-    deliveryFee: quote.fee,
-    deliveryMethod: delivery.method === "pickup" ? "pickup" : "delivery",
-    deliveryState: delivery.method === "pickup" ? "" : delivery.state,
-    deliveryZone: delivery.method === "pickup" ? "" : delivery.zone || "",
+    deliveryFee: paidDeliveryFee,
+    riderFee,
+    deliveryMethod: method,
+    deliveryState: method === "pickup" ? "" : delivery.state,
+    deliveryZone: method === "delivery" ? delivery.zone || "" : "",
     deliveryLabel: quote.label,
+    parkName: method === "park" ? String(delivery.parkName).trim().slice(0, 120) : "",
     deliveryAddress:
-      delivery.method === "pickup"
+      method === "pickup"
         ? s.pickupAddress
-        : [delivery.address, delivery.city].filter(Boolean).join(", "),
+        : method === "park"
+          ? [delivery.parkName, delivery.city, delivery.state].map((x) => String(x || "").trim()).filter(Boolean).join(", ")
+          : [delivery.address, delivery.city].filter(Boolean).join(", "),
     deliveryNote: [delivery.landmark ? `Landmark: ${delivery.landmark}` : "", note || ""].filter(Boolean).join(" — "),
     processingFee,
     platformFee,
@@ -347,6 +370,10 @@ export const verifyCheckout = asyncHandler(async (req, res) => {
       deliveryLabel: order.deliveryLabel,
       deliveryMethod: order.deliveryMethod,
       deliveryAddress: order.deliveryAddress,
+      riderFee: order.riderFee || 0,
+      waybillNumber: order.waybillNumber || "",
+      courier: order.courier || "",
+      driverPhone: order.driverPhone || "",
       processingFee: order.processingFee,
       grandTotal: order.grandTotal,
       customerName: order.customerName,
@@ -461,6 +488,16 @@ export const updateStoreOrderStatus = asyncHandler(async (req, res) => {
 
   order.status = status;
   order.statusHistory.push({ status, at: new Date() });
+  if (status === "shipped" && order.deliveryMethod === "park") {
+    const waybill = String(req.body.waybillNumber || "").trim();
+    const driverPhone = String(req.body.driverPhone || "").replace(/[^\d+]/g, "");
+    if (!waybill && driverPhone.replace(/\D/g, "").length < 10) {
+      throw new AppError("Add the waybill number or the driver's phone number", 400);
+    }
+    order.waybillNumber = waybill.slice(0, 60);
+    order.courier = String(req.body.courier || "").trim().slice(0, 60);
+    order.driverPhone = driverPhone.slice(0, 20);
+  }
   if (status === "shipped") order.shippedAt = new Date();
   if (status === "delivered") order.deliveredAt = new Date();
   await order.save();

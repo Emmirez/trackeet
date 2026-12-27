@@ -33,9 +33,12 @@ const nextAction = (o) => {
   if (o.status === "processing")
     return o.deliveryMethod === "pickup"
       ? { status: "ready", label: "Ready for pickup" }
-      : { status: "shipped", label: "Mark as shipped" };
+      : o.deliveryMethod === "park"
+        ? { status: "shipped", label: "Sent to park · add waybill", waybill: true }
+        : { status: "shipped", label: "Mark as shipped" };
   if (o.status === "ready") return { status: "delivered", label: "Mark as collected" };
-  if (o.status === "shipped") return { status: "delivered", label: "Mark as delivered" };
+  if (o.status === "shipped")
+    return { status: "delivered", label: o.deliveryMethod === "park" ? "Mark as collected" : "Mark as delivered" };
   return null;
 };
 
@@ -59,11 +62,106 @@ function CancelModal({ order, onConfirm, onClose, loading }) {
   );
 }
 
+function WaybillModal({ order, onConfirm, onClose, loading }) {
+  const [mode, setMode] = useState("company"); // company | driver
+  const [waybillNumber, setWaybillNumber] = useState("");
+  const [courier, setCourier] = useState("");
+  const [driverPhone, setDriverPhone] = useState("");
+
+  const submit = () => {
+    if (mode === "company" && !waybillNumber.trim()) return toast.error("Enter the waybill number");
+    if (mode === "driver" && driverPhone.replace(/\D/g, "").length < 10)
+      return toast.error("Enter the driver's phone number");
+    onConfirm({
+      waybillNumber: waybillNumber.trim(),
+      courier: courier.trim(),
+      driverPhone: driverPhone.trim(),
+    });
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={onClose}>
+      <div className="bg-white dark:bg-surface rounded-2xl w-full max-w-sm p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
+        <div>
+          <h3 className="font-bold text-dark dark:text-white">Sent to park — {order.orderNumber}</h3>
+          <p className="text-xs text-dark-400 mt-1">
+            Collecting at: <b>{order.deliveryAddress}</b>. The customer gets these details on WhatsApp.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          {[
+            { key: "company", label: "🚌 Transport company", desc: "GIG, GUO, Peace Mass..." },
+            { key: "driver", label: "🚐 Driver", desc: "Roadside / park driver" },
+          ].map((m) => (
+            <button
+              key={m.key}
+              type="button"
+              onClick={() => setMode(m.key)}
+              className={`p-3 rounded-xl border-2 text-left transition-all ${
+                mode === m.key
+                  ? "border-primary bg-primary-light text-primary"
+                  : "border-dark-200 dark:border-gray-700 text-dark-400"
+              }`}
+            >
+              <p className="text-sm font-semibold">{m.label}</p>
+              <p className="text-[10px] opacity-70 mt-0.5">{m.desc}</p>
+            </button>
+          ))}
+        </div>
+
+        <div>
+          <label className="input-label">
+            {mode === "driver" ? "Driver's phone number *" : "Company / park phone number (optional)"}
+          </label>
+          <input
+            value={driverPhone}
+            onChange={(e) => setDriverPhone(e.target.value)}
+            placeholder="e.g. 0803 123 4567"
+            inputMode="tel"
+            className="input"
+          />
+        </div>
+        <div>
+          <label className="input-label">
+            Waybill number {mode === "company" ? "*" : "(optional)"}
+          </label>
+          <input
+            value={waybillNumber}
+            onChange={(e) => setWaybillNumber(e.target.value)}
+            placeholder="e.g. GIGM-204518"
+            className="input"
+          />
+        </div>
+        <div>
+          <label className="input-label">
+            {mode === "company" ? "Transport company" : "Driver's name / vehicle"} (optional)
+          </label>
+          <input
+            value={courier}
+            onChange={(e) => setCourier(e.target.value)}
+            placeholder={mode === "company" ? "e.g. GIG, GUO, Peace Mass" : "e.g. Mr Sunday, white Sienna"}
+            className="input"
+          />
+        </div>
+
+        <div className="flex gap-2">
+          <button onClick={onClose} className="btn btn-ghost flex-1">Back</button>
+          <button onClick={submit} disabled={loading} className="btn btn-primary flex-1">
+            {loading ? "Saving..." : "Send to customer"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function StoreOrdersPage() {
   const qc = useQueryClient();
   const [tab, setTab] = useState("orders");
   const [filter, setFilter] = useState("all");
   const [cancelling, setCancelling] = useState(null);
+  const [waybillFor, setWaybillFor] = useState(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ["store-orders", filter],
@@ -73,10 +171,11 @@ export default function StoreOrdersPage() {
   });
 
   const { mutate: updateStatus, isPending, variables } = useMutation({
-    mutationFn: ({ id, status }) => checkoutAPI.updateOrderStatus(id, status),
+    mutationFn: ({ id, status, ...extra }) => checkoutAPI.updateOrderStatus(id, status, extra),
     onSuccess: () => {
       toast.success("Order updated — customer notified on WhatsApp");
       setCancelling(null);
+      setWaybillFor(null);
       qc.invalidateQueries({ queryKey: ["store-orders"] });
     },
     onError: (e) => toast.error(e.response?.data?.message || "Couldn't update order"),
@@ -211,6 +310,18 @@ export default function StoreOrdersPage() {
                           <b>{o.deliveryLabel || (o.deliveryMethod === "pickup" ? "Pickup" : "Delivery")}</b>
                           {o.deliveryMethod !== "pickup" && o.deliveryAddress ? ` — ${o.deliveryAddress}` : ""}
                           {o.deliveryNote ? ` (${o.deliveryNote})` : ""}
+                          {o.riderFee > 0 && (
+                            <span className="block text-amber-600 font-semibold mt-0.5">
+                            🛵 Customer pays rider {fmtN(o.riderFee)} (delivery fee)
+                            </span>
+                          )}
+                          {(o.waybillNumber || o.driverPhone) && (
+                            <span className="block font-semibold text-dark dark:text-white mt-0.5">
+                              {o.waybillNumber ? `🧾 Waybill: ${o.waybillNumber}` : ""}
+                              {o.driverPhone ? `${o.waybillNumber ? " · " : ""}📞 ${o.driverPhone}` : ""}
+                              {o.courier ? ` · ${o.courier}` : ""}
+                            </span>
+                          )}
                         </span>
                       </div>
                     </div>
@@ -231,7 +342,9 @@ export default function StoreOrdersPage() {
                         )}
                         {next && (
                           <button
-                            onClick={() => updateStatus({ id: o._id, status: next.status })}
+                            onClick={() =>
+                              next.waybill ? setWaybillFor(o) : updateStatus({ id: o._id, status: next.status })
+                            }
                             disabled={busy}
                             className="btn btn-primary btn-sm flex-1"
                           >
@@ -246,6 +359,15 @@ export default function StoreOrdersPage() {
             </div>
           )}
         </>
+      )}
+
+      {waybillFor && (
+        <WaybillModal
+          order={waybillFor}
+          loading={isPending}
+          onClose={() => setWaybillFor(null)}
+          onConfirm={(extra) => updateStatus({ id: waybillFor._id, status: "shipped", ...extra })}
+        />
       )}
 
       {cancelling && (

@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Landmark, MapPin, Truck, Store, Plus, X, CheckCircle2, Loader2, Info } from "lucide-react";
+import { Landmark, MapPin, Truck, Bus, Store, Plus, X, CheckCircle2, Loader2, Info } from "lucide-react";
 import toast from "react-hot-toast";
 import { checkoutAPI } from "../../services/api.js";
 import RoundedSelect from "../../components/RoundedSelect.jsx";
@@ -70,6 +70,9 @@ export default function CheckoutSettingsPanel() {
         deliverOtherStates: s.deliverOtherStates,
         stateFees: s.stateFees || [],
         freeDeliveryAbove: s.freeDeliveryAbove ?? "",
+        parkPickupEnabled: !!s.parkPickupEnabled,
+        parkPickupFee: s.parkPickupFee ?? "",
+        payRiderEnabled: !!s.payRiderEnabled,
         remindUnpaid: s.remindUnpaid !== false,
       });
     }
@@ -267,7 +270,7 @@ export default function CheckoutSettingsPanel() {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Truck size={18} className="text-primary" />
-            <h2 className="font-bold text-dark dark:text-white">Delivery</h2>
+            <h2 className="font-bold text-dark dark:text-white">Home delivery</h2>
           </div>
           <Toggle checked={form.deliveryEnabled} onChange={set("deliveryEnabled")} />
         </div>
@@ -357,7 +360,40 @@ export default function CheckoutSettingsPanel() {
               onChange={set("freeDeliveryAbove")}
               hint="Leave empty to always charge delivery."
             />
+
+            <div className="flex items-center justify-between gap-3 bg-gray-50 dark:bg-dark rounded-xl px-4 py-3">
+              <div>
+                <p className="text-sm font-semibold text-dark dark:text-white">Let buyers pay the rider</p>
+                <p className="text-xs text-dark-400">
+                  Buyer pays for the goods online and pays the delivery fee to your rider directly.
+                </p>
+              </div>
+              <Toggle checked={form.payRiderEnabled} onChange={set("payRiderEnabled")} />
+            </div>
           </>
+        )}
+      </div>
+
+      {/* Park pickup (waybill) */}
+      <div className="card space-y-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Bus size={18} className="text-primary" />
+            <h2 className="font-bold text-dark dark:text-white">Park pickup (waybill)</h2>
+          </div>
+          <Toggle checked={form.parkPickupEnabled} onChange={set("parkPickupEnabled")} />
+        </div>
+        <p className="text-xs text-dark-400">
+          For buyers outside {form.storeState || "your state"}. You send the order with a transport company and the
+          buyer collects it at their motor park. You add the waybill number when you mark it shipped.
+        </p>
+        {form.parkPickupEnabled && (
+          <FeeInput
+            label="Park pickup fee"
+            value={form.parkPickupFee}
+            onChange={set("parkPickupFee")}
+            hint="One price for any state outside yours. Your free-delivery amount applies here too."
+          />
         )}
       </div>
 

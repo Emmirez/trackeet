@@ -703,6 +703,8 @@ export default function CreateInvoicePage() {
   const [deliveryDate, setDeliveryDate] = useState("");
   const [deliveryNotes, setDeliveryNotes] = useState("");
   const [deliveryFeeType, setDeliveryFeeType] = useState("none");
+  const [deliveryMode, setDeliveryMode] = useState("home"); // home | park
+  const [parkName, setParkName] = useState("");
   const [deliveryFee, setDeliveryFee] = useState(0);
   const [productPhotos, setProductPhotos] = useState([]);
 
@@ -877,10 +879,15 @@ export default function CreateInvoicePage() {
         ? {
             enabled: true,
             address: deliveryAddress,
+            method: deliveryMode,
+            parkName: deliveryMode === "park" ? parkName.trim() : "",
             estimatedDate: deliveryDate || null,
             notes: deliveryNotes,
             feeType: deliveryFeeType,
-            fee: deliveryFeeType === "fixed" ? deliveryFee : 0,
+            fee:
+              deliveryFeeType === "fixed" || deliveryFeeType === "pay_on_delivery"
+                ? deliveryFee
+                : 0,
             status: "pending",
           }
         : { enabled: false },
@@ -1166,7 +1173,7 @@ export default function CreateInvoicePage() {
                     🚚 Delivery
                   </span>
                   <span className="font-semibold text-warning">
-                    Pay on Delivery
+                    {deliveryFee > 0 ? `${fmt(deliveryFee)} to rider` : "Pay on Delivery"}
                   </span>
                 </div>
               )}
@@ -1378,12 +1385,63 @@ export default function CreateInvoicePage() {
             {deliveryEnabled && (
               <div className="mt-4 space-y-3 pt-4 border-t border-dark-100 dark:border-gray-700">
                 <div>
-                  <label className="label">Delivery Address</label>
+                  <label className="label">Delivery Method</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {[
+                      { value: "home", label: "🏠 Home delivery", desc: "Rider takes it to the customer" },
+                      { value: "park", label: "🚌 Park pickup", desc: "Sent by waybill to a motor park" },
+                    ].map((opt) => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => {
+                          setDeliveryMode(opt.value);
+                          if (opt.value === "park" && deliveryFeeType === "pay_on_delivery")
+                            setDeliveryFeeType("none");
+                        }}
+                        className={`p-3 rounded-xl border-2 text-left text-sm font-semibold transition-all ${
+                          deliveryMode === opt.value
+                            ? "border-primary bg-primary-light text-primary"
+                            : "border-dark-200 dark:border-gray-700 text-dark-400"
+                        }`}
+                      >
+                        <p>{opt.label}</p>
+                        <p className="text-[10px] font-normal opacity-70 mt-0.5">{opt.desc}</p>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {deliveryMode === "park" && (
+                  <div>
+                    <label className="label">Park / Terminal</label>
+                    <input
+                      value={parkName}
+                      onChange={(e) => setParkName(e.target.value)}
+                      placeholder="e.g. Jibowu park, Lagos"
+                      className="input"
+                    />
+                  </div>
+                )}
+                <div>
+                  <label className="label">
+                    {deliveryMode === "park" ? (
+                      <>
+                        Customer's Address{" "}
+                        <span className="text-dark-400 font-normal">(optional)</span>
+                      </>
+                    ) : (
+                      "Delivery Address"
+                    )}
+                  </label>
                   <textarea
                     value={deliveryAddress}
                     onChange={(e) => setDeliveryAddress(e.target.value)}
                     rows={2}
-                    placeholder="Enter delivery address..."
+                    placeholder={
+                      deliveryMode === "park"
+                        ? "Customer collects at the park — address not needed"
+                        : "Enter delivery address..."
+                    }
                     className="input resize-none"
                   />
                 </div>
@@ -1416,7 +1474,9 @@ export default function CreateInvoicePage() {
                         label: "🚗 Pay Rider",
                         desc: "Customer pays delivery fee to rider",
                       },
-                    ].map((opt) => (
+                    ]
+                      .filter((opt) => !(deliveryMode === "park" && opt.value === "pay_on_delivery"))
+                      .map((opt) => (
                       <button
                         key={opt.value}
                         type="button"
@@ -1434,9 +1494,20 @@ export default function CreateInvoicePage() {
                       </button>
                     ))}
                   </div>
-                  {deliveryFeeType === "fixed" && (
+                  {(deliveryFeeType === "fixed" || deliveryFeeType === "pay_on_delivery") && (
                     <div className="mt-2">
-                      <label className="label">Fee Amount (₦)</label>
+                      <label className="label">
+                        {deliveryFeeType === "fixed" ? (
+                          "Fee Amount (₦)"
+                        ) : (
+                          <>
+                            Rider Fee (₦){" "}
+                            <span className="text-dark-400 font-normal">
+                              (optional — not added to total)
+                            </span>
+                          </>
+                        )}
+                      </label>
                       <input
                         type="number"
                         min="0"

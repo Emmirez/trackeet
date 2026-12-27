@@ -14,6 +14,7 @@ export const passPaystackFee = (amount) => {
   return { total, fee: total - amount };
 };
 
+// method: "pickup" | "delivery" (home delivery) | "park" (park pickup / waybill, other states only)
 // Returns { fee, label } or { error }
 export const deliveryQuote = (opts, delivery = {}, subtotal = 0) => {
   if (!opts) return { error: "Checkout not available" };
@@ -22,28 +23,35 @@ export const deliveryQuote = (opts, delivery = {}, subtotal = 0) => {
   if (method === "pickup") {
     return opts.pickupEnabled ? { fee: 0, label: "Pickup (free)" } : { error: "Pickup not available" };
   }
-  if (!opts.deliveryEnabled) return { error: "Delivery not available" };
   if (!state) return { error: "Select your state" };
+  const sameState = !!opts.storeState && state === opts.storeState;
+  const free = (label) => (opts.freeDeliveryAbove && subtotal >= opts.freeDeliveryAbove ? { fee: 0, label: `${label} (free)` } : null);
+
+  if (method === "park") {
+    if (!opts.parkPickupEnabled) return { error: "Park pickup not available" };
+    if (sameState) return { error: `Park pickup is for orders outside ${opts.storeState}` };
+    const label = `Park pickup in ${state}`;
+    return free(label) || { fee: Math.max(0, Number(opts.parkPickupFee) || 0), label };
+  }
+
+  if (!opts.deliveryEnabled) return { error: "Home delivery not available" };
 
   let fee;
   let label;
-  if (opts.storeState && state === opts.storeState) {
+  if (sameState) {
     if (zone === "same_city") {
       fee = opts.sameCityFee;
-      label = `Delivery within ${opts.storeCity || state}`;
+      label = `Home delivery within ${opts.storeCity || state}`;
     } else {
       fee = opts.sameStateFee;
-      label = `Delivery to another city in ${state}`;
+      label = `Home delivery to another city in ${state}`;
     }
   } else {
     if (!opts.deliverOtherStates) return { error: `This store only delivers within ${opts.storeState}` };
     const custom = (opts.stateFees || []).find((s) => s.state === state);
     fee = custom ? custom.fee : opts.otherStatesFee;
-    label = `Delivery to ${state}`;
+    label = `Home delivery to ${state}`;
   }
 
-  if (opts.freeDeliveryAbove && subtotal >= opts.freeDeliveryAbove) {
-    return { fee: 0, label: `${label} (free)` };
-  }
-  return { fee: Math.max(0, Number(fee) || 0), label };
+  return free(label) || { fee: Math.max(0, Number(fee) || 0), label };
 };

@@ -62,18 +62,30 @@ export const deliveryQuote = (settings, delivery = {}, subtotal = 0) => {
     return { fee: 0, label: "Pickup (free)" };
   }
 
-  if (!settings.deliveryEnabled) throw new Error("Delivery is not available for this store");
   if (!state) throw new Error("Please select your state");
+  const sameState = !!settings.storeState && state === settings.storeState;
+  const free = (label) =>
+    settings.freeDeliveryAbove && subtotal >= settings.freeDeliveryAbove ? { fee: 0, label: `${label} (free)` } : null;
+
+  // Park pickup (waybill) — other states only
+  if (method === "park") {
+    if (!settings.parkPickupEnabled) throw new Error("Park pickup is not available for this store");
+    if (sameState) throw new Error(`Park pickup is for orders outside ${settings.storeState}`);
+    const label = `Park pickup in ${state}`;
+    return free(label) || { fee: Math.max(0, Number(settings.parkPickupFee) || 0), label };
+  }
+
+  if (!settings.deliveryEnabled) throw new Error("Home delivery is not available for this store");
 
   let fee;
   let label;
-  if (settings.storeState && state === settings.storeState) {
+  if (sameState) {
     if (zone === "same_city") {
       fee = settings.sameCityFee;
-      label = `Delivery within ${settings.storeCity || state}`;
+      label = `Home delivery within ${settings.storeCity || state}`;
     } else {
       fee = settings.sameStateFee;
-      label = `Delivery to another city in ${state}`;
+      label = `Home delivery to another city in ${state}`;
     }
   } else {
     if (!settings.deliverOtherStates) {
@@ -81,13 +93,10 @@ export const deliveryQuote = (settings, delivery = {}, subtotal = 0) => {
     }
     const custom = (settings.stateFees || []).find((s) => s.state === state);
     fee = custom ? custom.fee : settings.otherStatesFee;
-    label = `Delivery to ${state}`;
+    label = `Home delivery to ${state}`;
   }
 
-  if (settings.freeDeliveryAbove && subtotal >= settings.freeDeliveryAbove) {
-    return { fee: 0, label: `${label} (free)` };
-  }
-  return { fee: Math.max(0, Number(fee) || 0), label };
+  return free(label) || { fee: Math.max(0, Number(fee) || 0), label };
 };
 
 //  Coupon check (same rules as the storefront coupon box)
@@ -186,7 +195,18 @@ export const STATUS_MESSAGES = {
   processing: (o, biz) => `🔄 Your order *${o.orderNumber}* from ${biz} is being prepared.`,
   ready: (o, biz, addr) =>
     `✅ Your order *${o.orderNumber}* is ready for pickup!${addr ? `\n📍 ${addr}` : ""}\n\n_${biz}_`,
-  shipped: (o, biz) => `🚚 Your order *${o.orderNumber}* from ${biz} is on the way!`,
+  shipped: (o, biz) =>
+    o.deliveryMethod === "park"
+      ? `🚌 Your order *${o.orderNumber}* from ${biz} has been sent to the park!\n\n` +
+        `📍 *Collect at:* ${o.deliveryAddress}\n` +
+        (o.courier ? `🚐 *Transport:* ${o.courier}\n` : "") +
+        (o.waybillNumber ? `🧾 *Waybill no:* ${o.waybillNumber}\n` : "") +
+        (o.driverPhone ? `📞 *Contact number:* ${o.driverPhone}\n` : "") +
+        (o.waybillNumber
+          ? `\nShow the waybill number at the park to collect your order.`
+          : `\nCall the number above to collect your order when it gets to your city.`)
+      : `🚚 Your order *${o.orderNumber}* from ${biz} is on the way!` +
+        (o.riderFee ? `\n\n🛵 Please pay the *${fmtN(o.riderFee)}* delivery fee to the rider when it arrives.` : ""),
   delivered: (o, biz) => `📦 Your order *${o.orderNumber}* has been delivered. Thank you for shopping with ${biz}! 💜`,
   cancelled: (o, biz) =>
     `❌ Your order *${o.orderNumber}* from ${biz} was cancelled. Please contact us if you have any questions.`,
@@ -279,7 +299,10 @@ export const markOrderPaid = async (reference) => {
   const deliveryLine =
     order.deliveryMethod === "pickup"
       ? "📍 *Pickup*"
-      : `🚚 *Delivery:* ${order.deliveryAddress}${order.deliveryState ? `, ${order.deliveryState}` : ""}`;
+      : order.deliveryMethod === "park"
+        ? `🚌 *Park pickup:* ${order.deliveryAddress}`
+        : `🚚 *Home delivery:* ${order.deliveryAddress}${order.deliveryState ? `, ${order.deliveryState}` : ""}` +
+          (order.riderFee ? `\n🛵 *Pay rider:* ${fmtN(order.riderFee)} delivery fee, paid to the rider directly` : "");
 
   const wa = await WhatsAppSettings.findOne({ user: order.user }).select("connected phoneNumber");
   if (wa?.connected && wa.phoneNumber) {

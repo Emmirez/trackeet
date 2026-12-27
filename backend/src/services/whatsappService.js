@@ -1010,7 +1010,9 @@ export const sendWhatsAppMessage = async ({
             : invoice.delivery.feeType === "free"
               ? `🎉 *Delivery:* FREE\n`
               : invoice.delivery.feeType === "pay_on_delivery"
-                ? `🚗 *Delivery Fee:* Pay rider on delivery\n`
+                ? invoice.delivery.fee > 0
+                  ? `🚗 *Delivery Fee:* ${fmt(invoice.delivery.fee)} — pay the rider directly\n`
+                  : `🚗 *Delivery Fee:* Pay rider on delivery\n`
                 : "") +
           (invoice.delivery.address
             ? `📍 *Address:* ${invoice.delivery.address}\n`

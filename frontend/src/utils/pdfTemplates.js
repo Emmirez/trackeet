@@ -183,7 +183,16 @@ export const classicTemplate = (inv, bizName, bizAddress) => {
       : inv.delivery?.enabled && inv.delivery?.feeType === "free"
         ? [{ label: "Delivery Fee", value: "FREE", color: success }]
         : inv.delivery?.enabled && inv.delivery?.feeType === "pay_on_delivery"
-          ? [{ label: "Delivery Fee", value: "Pay Rider", color: warning }]
+          ? [
+              {
+                label: "Delivery Fee",
+                value:
+                  inv.delivery?.fee > 0
+                    ? `Pay Rider · ${fmtN(inv.delivery.fee)}`
+                    : "Pay Rider",
+                color: warning,
+              },
+            ]
           : []),
     ...(inv.discountPercent > 0
       ? [
@@ -398,7 +407,15 @@ export const minimalTemplate = (inv, bizName, bizAddress) => {
       : inv.delivery?.enabled && inv.delivery?.feeType === "free"
         ? [{ label: "Delivery Fee", value: "FREE" }]
         : inv.delivery?.enabled && inv.delivery?.feeType === "pay_on_delivery"
-          ? [{ label: "Delivery Fee", value: "Pay Rider" }]
+          ? [
+              {
+                label: "Delivery Fee",
+                value:
+                  inv.delivery?.fee > 0
+                    ? `Pay Rider · ${fmtN(inv.delivery.fee)}`
+                    : "Pay Rider",
+              },
+            ]
           : []),
     ...(inv.discountPercent > 0
       ? [
@@ -613,7 +630,15 @@ export const boldTemplate = (inv, bizName, bizAddress) => {
       : inv.delivery?.enabled && inv.delivery?.feeType === "free"
         ? [{ label: "Delivery Fee", value: "FREE", green: true }]
         : inv.delivery?.enabled && inv.delivery?.feeType === "pay_on_delivery"
-          ? [{ label: "Delivery Fee", value: "Pay Rider" }]
+          ? [
+              {
+                label: "Delivery Fee",
+                value:
+                  inv.delivery?.fee > 0
+                    ? `Pay Rider · ${fmtN(inv.delivery.fee)}`
+                    : "Pay Rider",
+              },
+            ]
           : []),
     { label: "Total", value: fmtN(inv.totalAmount), accent: true },
     ...(inv.amountPaid > 0
@@ -818,7 +843,15 @@ export const professionalTemplate = (inv, bizName, bizAddress) => {
       : inv.delivery?.enabled && inv.delivery?.feeType === "free"
         ? [{ label: "Delivery Fee", value: "FREE" }]
         : inv.delivery?.enabled && inv.delivery?.feeType === "pay_on_delivery"
-          ? [{ label: "Delivery Fee", value: "Pay Rider" }]
+          ? [
+              {
+                label: "Delivery Fee",
+                value:
+                  inv.delivery?.fee > 0
+                    ? `Pay Rider · ${fmtN(inv.delivery.fee)}`
+                    : "Pay Rider",
+              },
+            ]
           : []),
     ...(inv.discountPercent > 0
       ? [
@@ -1033,7 +1066,15 @@ export const warmTemplate = (inv, bizName, bizAddress) => {
       : inv.delivery?.enabled && inv.delivery?.feeType === "free"
         ? [{ label: "Delivery Fee", value: "FREE" }]
         : inv.delivery?.enabled && inv.delivery?.feeType === "pay_on_delivery"
-          ? [{ label: "Delivery Fee", value: "Pay Rider" }]
+          ? [
+              {
+                label: "Delivery Fee",
+                value:
+                  inv.delivery?.fee > 0
+                    ? `Pay Rider · ${fmtN(inv.delivery.fee)}`
+                    : "Pay Rider",
+              },
+            ]
           : []),
     ...(inv.discountPercent > 0
       ? [

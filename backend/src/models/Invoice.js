@@ -34,6 +34,11 @@ const deliverySchema = new mongoose.Schema(
     deliveredAt: { type: Date },
     deliveredPhoto: { type: String },
     deliveredNote: { type: String },
+    method: { type: String, enum: ["home", "park"], default: "home" },
+    parkName: { type: String, default: "" },
+    waybillNumber: { type: String, default: "" },
+    courier: { type: String, default: "" },
+    driverPhone: { type: String, default: "" },
   },
   { _id: false },
 );

@@ -63,6 +63,11 @@ const orderSchema = new mongoose.Schema(
     deliveryAddress: { type: String },
     deliveryNote: { type: String },
     deliveryFee: { type: Number, default: 0 },
+    riderFee: { type: Number, default: 0 }, // delivery fee paid to rider in cash
+    parkName: { type: String, default: "" },
+    waybillNumber: { type: String, default: "" },
+    courier: { type: String, default: "" },
+    driverPhone: { type: String, default: "" },
     shippedAt: { type: Date },
     deliveredAt: { type: Date },
     deliveryPhoto: { type: String },

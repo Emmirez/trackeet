@@ -315,7 +315,7 @@ export const checkoutAPI = {
   resolveAccount: (d) => api.post("/checkout/resolve-account", d),
   savePayout: (d) => api.post("/checkout/payout", d),
   getOrders: (status) => api.get("/checkout/orders", { params: { status } }),
-  updateOrderStatus: (id, status) => api.patch(`/checkout/orders/${id}/status`, { status }),
+  updateOrderStatus: (id, status, extra = {}) => api.patch(`/checkout/orders/${id}/status`, { status, ...extra }),
 };
 
 export const domainAPI = {

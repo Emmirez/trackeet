@@ -165,7 +165,10 @@ export default function OrderStatusPage() {
               {order.discount > 0 && (
                 <div className="flex justify-between text-green-600"><span>Discount</span><span>-{fmtN(order.discount)}</span></div>
               )}
-              <div className="flex justify-between text-gray-600"><span>{order.deliveryLabel || "Delivery"}</span><span>{fmtN(order.deliveryFee)}</span></div>
+              <div className="flex justify-between text-gray-600">
+                <span>{order.deliveryLabel || "Delivery"}</span>
+                <span>{order.riderFee > 0 ? "Pay rider" : fmtN(order.deliveryFee)}</span>
+              </div>
               <div className="flex justify-between text-gray-600"><span>Payment processing</span><span>{fmtN(order.processingFee)}</span></div>
               <div className="flex justify-between pt-2 border-t border-gray-200">
                 <span className="font-bold text-gray-800">{data.paid ? "Total paid" : "Total"}</span>
@@ -181,9 +184,45 @@ export default function OrderStatusPage() {
                   <Truck size={16} className="text-purple-600 mt-0.5 flex-shrink-0" />
                 )}
                 <span>
-                  <b>{order.deliveryMethod === "pickup" ? "Pickup at: " : "Delivering to: "}</b>
+                  <b>
+                    {order.deliveryMethod === "pickup"
+                      ? "Pickup at: "
+                      : order.deliveryMethod === "park"
+                        ? "Collect at park: "
+                        : "Delivering to: "}
+                  </b>
                   {order.deliveryAddress}
                 </span>
+              </div>
+            )}
+
+            {order.riderFee > 0 && (
+              <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3 text-sm text-amber-900">
+            🛵 You'll pay <b>{fmtN(order.riderFee)}</b> delivery fee to the rider directly when your order arrives.  
+              </div>
+            )}
+
+            {(order.waybillNumber || order.driverPhone) && (
+              <div className="bg-purple-50 border border-purple-100 rounded-2xl p-3 text-sm text-gray-700 space-y-1">
+                {order.waybillNumber && (
+                  <p>
+                    🧾 <b>Waybill no:</b> {order.waybillNumber}
+                  </p>
+                )}
+                {order.driverPhone && (
+                  <p>
+                    📞 <b>Contact number:</b>{" "}
+                    <a href={`tel:${order.driverPhone}`} className="text-purple-700 font-semibold">
+                      {order.driverPhone}
+                    </a>
+                  </p>
+                )}
+                {order.courier && <p>🚐 {order.courier}</p>}
+                <p className="text-xs text-gray-500">
+                  {order.waybillNumber
+                    ? "Show the waybill number at the park to collect your order."
+                    : "Call the number above to collect your order when it gets to your city."}
+                </p>
               </div>
             )}
           </>

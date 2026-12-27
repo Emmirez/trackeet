@@ -120,7 +120,10 @@ export default function InvoiceDetailPage() {
   const [showDeliveryUpdate, setShowDeliveryUpdate] = useState(false);
   const [deliveryStatus, setDeliveryStatus] = useState("");
   const [deliveryUpdateNote, setDeliveryUpdateNote] = useState("");
-  const [deliveryPhoto, setDeliveryPhoto] = useState(null);
+   const [deliveryPhoto, setDeliveryPhoto] = useState(null);
+  const [waybillNumber, setWaybillNumber] = useState("");
+  const [waybillCourier, setWaybillCourier] = useState("");
+  const [driverPhone, setDriverPhone] = useState("");
 
   const [sendingWhatsApp, setSendingWhatsApp] = useState(false);
   const [updatingDelivery, setUpdatingDelivery] = useState(false);
@@ -459,9 +462,23 @@ export default function InvoiceDetailPage() {
                 <h3 className="font-bold text-dark dark:text-white">
                   Delivery Status
                 </h3>
+                {inv.delivery.method === "park" && (
+                  <p className="text-xs font-semibold text-dark dark:text-white">
+                    🚌 Park pickup{inv.delivery.parkName ? `: ${inv.delivery.parkName}` : ""}
+                  </p>
+                )}
                 {inv.delivery.address && (
                   <p className="text-xs text-dark-400">
                     {inv.delivery.address}
+                  </p>
+                )}
+                {(inv.delivery.waybillNumber || inv.delivery.driverPhone) && (
+                  <p className="text-xs font-semibold text-primary">
+                    {inv.delivery.waybillNumber ? `🧾 Waybill: ${inv.delivery.waybillNumber}` : ""}
+                    {inv.delivery.driverPhone
+                      ? `${inv.delivery.waybillNumber ? " · " : ""}📞 ${inv.delivery.driverPhone}`
+                      : ""}
+                    {inv.delivery.courier ? ` · ${inv.delivery.courier}` : ""}
                   </p>
                 )}
                 {inv.delivery.estimatedDate && (
@@ -639,6 +656,48 @@ export default function InvoiceDetailPage() {
                 </div>
               </div>
 
+              {deliveryStatus === "shipped" && inv.delivery.method === "park" && (
+                <>
+                  <div>
+                    <label className="label">
+                      Driver / company phone number{" "}
+                      <span className="text-dark-400 font-normal">(required if no waybill)</span>
+                    </label>
+                    <input
+                      value={driverPhone}
+                      onChange={(e) => setDriverPhone(e.target.value)}
+                      placeholder="e.g. 0803 123 4567"
+                      inputMode="tel"
+                      className="input"
+                    />
+                  </div>
+                  <div>
+                    <label className="label">
+                      Waybill number{" "}
+                      <span className="text-dark-400 font-normal">(or driver's number)</span>
+                    </label>
+                    <input
+                      value={waybillNumber}
+                      onChange={(e) => setWaybillNumber(e.target.value)}
+                      placeholder="e.g. GIGM-204518"
+                      className="input"
+                    />
+                  </div>
+                  <div>
+                    <label className="label">
+                      Transport company / driver's name{" "}
+                      <span className="text-dark-400 font-normal">(optional)</span>
+                    </label>
+                    <input
+                      value={waybillCourier}
+                      onChange={(e) => setWaybillCourier(e.target.value)}
+                      placeholder="e.g. GIG, Peace Mass, God is Good"
+                      className="input"
+                    />
+                  </div>
+                </>
+              )}
+
               <div>
                 <label className="label">
                   Note{" "}
@@ -693,6 +752,13 @@ export default function InvoiceDetailPage() {
               <button
                 onClick={async () => {
                   if (!deliveryStatus) return toast.error("Select a status");
+                  if (
+                    deliveryStatus === "shipped" &&
+                    inv.delivery.method === "park" &&
+                    !waybillNumber.trim() &&
+                    driverPhone.replace(/\D/g, "").length < 10
+                  )
+                    return toast.error("Enter the waybill number or the driver's phone number");
                   if (updatingDelivery) return;
                   setUpdatingDelivery(true);
                   try {
@@ -706,6 +772,11 @@ export default function InvoiceDetailPage() {
                         deliveryUpdateNote,
                       );
                     if (deliveryPhoto) formData.append("photo", deliveryPhoto);
+                    if (deliveryStatus === "shipped") {
+                      if (waybillNumber.trim()) formData.append("waybillNumber", waybillNumber.trim());
+                      if (driverPhone.trim()) formData.append("driverPhone", driverPhone.trim());
+                      if (waybillCourier.trim()) formData.append("courier", waybillCourier.trim());
+                    }
                     await invoiceAPI.updateDelivery(inv._id, formData);
                     toast.success(`Order marked as ${deliveryStatus}!`);
                     setShowDeliveryUpdate(false);

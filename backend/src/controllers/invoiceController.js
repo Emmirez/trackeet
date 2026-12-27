@@ -23,8 +23,17 @@ const PLAN_LIMITS = {
 
 // Update delivery status
 export const updateDelivery = asyncHandler(async (req, res) => {
-  const { status, address, estimatedDate, notes, shippedNote, deliveredNote } =
-    req.body;
+  const {
+    status,
+    address,
+    estimatedDate,
+    notes,
+    shippedNote,
+    deliveredNote,
+    waybillNumber,
+    courier,
+    driverPhone,
+  } = req.body;
   const invoice = await Invoice.findOne({
     _id: req.params.id,
     user: req.user._id,
@@ -49,6 +58,11 @@ export const updateDelivery = asyncHandler(async (req, res) => {
     invoice.delivery.shippedAt = new Date();
     if (shippedNote) invoice.delivery.shippedNote = shippedNote;
     if (photoUrl) invoice.delivery.shippedPhoto = photoUrl;
+    if (waybillNumber)
+      invoice.delivery.waybillNumber = String(waybillNumber).trim().slice(0, 60);
+    if (courier) invoice.delivery.courier = String(courier).trim().slice(0, 60);
+    if (driverPhone)
+      invoice.delivery.driverPhone = String(driverPhone).replace(/[^\d+]/g, "").slice(0, 20);
   } else if (status === "delivered") {
     invoice.delivery.status = "delivered";
     invoice.delivery.deliveredAt = new Date();
@@ -77,7 +91,21 @@ export const updateDelivery = asyncHandler(async (req, res) => {
             ? `📅 *Est. Delivery:* ${dayjs(invoice.delivery.estimatedDate).format("D MMM YYYY")}\n`
             : "") +
           (shippedNote ? `📝 *Note:* ${shippedNote}\n` : "") +
-          `\nWe'll notify you when it's delivered! 🚚\n\n_${bizName}_`;
+          (invoice.delivery.method === "park"
+            ? `🚌 *Collect at:* ${invoice.delivery.parkName || "the park"}\n` +
+              (invoice.delivery.courier
+                ? `🚐 *Transport:* ${invoice.delivery.courier}\n`
+                : "") +
+              (invoice.delivery.waybillNumber
+                ? `🧾 *Waybill no:* ${invoice.delivery.waybillNumber}\n`
+                : "") +
+              (invoice.delivery.driverPhone
+                ? `📞 *Contact number:* ${invoice.delivery.driverPhone}\n`
+                : "") +
+              (invoice.delivery.waybillNumber
+                ? `\nShow the waybill number at the park to collect it.\n\n_${bizName}_`
+                : `\nCall the number above to collect it when it gets to your city.\n\n_${bizName}_`)
+            : `\nWe'll notify you when it's delivered! 🚚\n\n_${bizName}_`);
       } else if (status === "delivered") {
         msg =
           `Hello ${invoice.customer.name} 👋\n\n` +
@@ -723,8 +751,13 @@ export const sendWhatsApp = asyncHandler(async (req, res) => {
                 : invoice.delivery.feeType === "free"
                   ? `🎉 *Delivery Fee:* FREE\n`
                   : invoice.delivery.feeType === "pay_on_delivery"
-                    ? `🚗 *Delivery Fee:* Pay rider on delivery\n`
+                    ? invoice.delivery.fee > 0
+                      ? `🚗 *Delivery Fee:* ${fmtN(invoice.delivery.fee)} — pay the rider directly\n`
+                      : `🚗 *Delivery Fee:* Pay rider on delivery\n`
                     : "") +
+              (invoice.delivery.method === "park" && invoice.delivery.parkName
+                ? `🚌 *Park pickup:* ${invoice.delivery.parkName}\n`
+                : "") +
               (invoice.delivery.address
                 ? `📍 *Address:* ${invoice.delivery.address}\n`
                 : "") +

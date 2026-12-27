@@ -27,6 +27,11 @@ const checkoutSettingsSchema = new mongoose.Schema(
       },
     ],
     freeDeliveryAbove: { type: Number, default: null }, // null = off
+
+    // Park pickup (waybill) for other states + pay-the-rider option
+    parkPickupEnabled: { type: Boolean, default: false },
+    parkPickupFee: { type: Number, default: 0 },
+    payRiderEnabled: { type: Boolean, default: false },
     remindUnpaid: { type: Boolean, default: true }, // WhatsApp nudge for unpaid checkouts
 
     // Paystack payout (split payments)

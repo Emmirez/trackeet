@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { X, MapPin, Truck, Store as StoreIcon, Lock, Loader2 } from "lucide-react";
+import { X, MapPin, Truck, Bus, Store as StoreIcon, Lock, Loader2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { checkoutAPI } from "../../../services/api.js";
 import RoundedSelect from "../../../components/RoundedSelect.jsx";
@@ -17,29 +17,43 @@ const loadSaved = () => {
   }
 };
 
+const inputCls =
+  "w-full text-sm border border-gray-200 rounded-2xl px-4 py-3 outline-none focus:border-purple-400";
+
 export default function CheckoutModal({ storeName, store, options, session, onClose }) {
   const saved = loadSaved();
   const { items, couponCode = null, couponDiscount = 0, fromCart = false } = session;
 
+  const parkAvailable = !!options.parkPickupEnabled && !!options.storeState;
+
   const [name, setName] = useState(saved.name || "");
   const [phone, setPhone] = useState(saved.phone || "");
   const [email, setEmail] = useState(saved.email || "");
-  const [method, setMethod] = useState(options.deliveryEnabled ? "delivery" : "pickup");
+  const [method, setMethod] = useState(
+    options.deliveryEnabled ? "delivery" : options.pickupEnabled ? "pickup" : "park",
+  );
   const [state, setState] = useState(saved.state || "");
   const [zone, setZone] = useState("same_city");
   const [city, setCity] = useState(saved.city || "");
   const [address, setAddress] = useState(saved.address || "");
   const [landmark, setLandmark] = useState(saved.landmark || "");
+  const [parkName, setParkName] = useState(saved.parkName || "");
+  const [payRider, setPayRider] = useState(false);
   const [note, setNote] = useState("");
   const [paying, setPaying] = useState(false);
 
   const subtotal = items.reduce((s, i) => s + i.price * i.quantity, 0);
   const discount = Math.min(couponDiscount || 0, subtotal);
-  const sameState = method === "delivery" && state && state === options.storeState;
+  const sameState = !!state && state === options.storeState;
+  const needsState = method === "delivery" || method === "park";
 
-  const stateOptions = options.deliverOtherStates
-    ? NIGERIA_STATES
-    : NIGERIA_STATES.filter((s) => s === options.storeState);
+  // Park pickup is only for other states
+  const stateOptions =
+    method === "park"
+      ? NIGERIA_STATES.filter((s) => s !== options.storeState)
+      : options.deliverOtherStates
+        ? NIGERIA_STATES
+        : NIGERIA_STATES.filter((s) => s === options.storeState);
 
   const quote = useMemo(
     () => deliveryQuote(options, { method, state, zone }, subtotal - discount),
@@ -47,8 +61,17 @@ export default function CheckoutModal({ storeName, store, options, session, onCl
   );
 
   const freeDelivery = !!options.freeDeliveryAbove && subtotal - discount >= options.freeDeliveryAbove;
-  const amountDue = subtotal - discount + (quote.fee || 0);
+  const canPayRider = method === "delivery" && !!options.payRiderEnabled && !quote.error && quote.fee > 0;
+  const riderCash = canPayRider && payRider;
+
+  const amountDue = subtotal - discount + (riderCash ? 0 : quote.fee || 0);
   const { total, fee: processingFee } = passPaystackFee(amountDue);
+
+  const chooseMethod = (m) => {
+    setMethod(m);
+    setPayRider(false);
+    if (m === "park" && state === options.storeState) setState("");
+  };
 
   const handlePay = async () => {
     if (!name.trim()) return toast.error("Enter your name");
@@ -57,23 +80,33 @@ export default function CheckoutModal({ storeName, store, options, session, onCl
     if (quote.error) return toast.error(quote.error);
     if (method === "delivery" && !address.trim()) return toast.error("Enter your delivery address");
     if (method === "delivery" && !sameState && !city.trim()) return toast.error("Enter your city");
+    if (method === "park" && !parkName.trim()) return toast.error("Enter the park or terminal you'll collect from");
 
     setPaying(true);
     try {
       localStorage.setItem(
         SAVED_KEY,
-        JSON.stringify({ name, phone, email, state, city, address, landmark }),
+        JSON.stringify({ name, phone, email, state, city, address, landmark, parkName }),
       );
       const { data } = await checkoutAPI.initialize(storeName, {
         items: items.map((i) => ({ productId: i.productId, quantity: i.quantity, variants: i.variants })),
         customer: { name: name.trim(), phone, email: email.trim() },
         delivery: {
           method,
-          state: method === "delivery" ? state : "",
-          zone: sameState ? zone : "",
-          city: method === "delivery" ? (sameState && zone === "same_city" ? options.storeCity : city.trim()) : "",
-          address: address.trim(),
-          landmark: landmark.trim(),
+          state: needsState ? state : "",
+          zone: method === "delivery" && sameState ? zone : "",
+          city:
+            method === "delivery"
+              ? sameState && zone === "same_city"
+                ? options.storeCity
+                : city.trim()
+              : method === "park"
+                ? city.trim()
+                : "",
+          address: method === "delivery" ? address.trim() : "",
+          landmark: method === "delivery" ? landmark.trim() : "",
+          parkName: method === "park" ? parkName.trim() : "",
+          payRider: riderCash,
         },
         couponCode,
         note: note.trim(),
@@ -85,6 +118,27 @@ export default function CheckoutModal({ storeName, store, options, session, onCl
       setPaying(false);
     }
   };
+
+  const methods = [
+    options.deliveryEnabled && {
+      key: "delivery",
+      icon: Truck,
+      title: "Home delivery",
+      desc: "Delivered to your address",
+    },
+    parkAvailable && {
+      key: "park",
+      icon: Bus,
+      title: "Park pickup (waybill)",
+      desc: `Outside ${options.storeState} · collect at a motor park`,
+    },
+    options.pickupEnabled && {
+      key: "pickup",
+      icon: StoreIcon,
+      title: "Pickup · Free",
+      desc: options.storeCity ? `Collect from the store in ${options.storeCity}` : "Collect from the store",
+    },
+  ].filter(Boolean);
 
   return (
     <div className="fixed inset-0 bg-black/60 z-[70] flex items-end sm:items-center justify-center" onClick={onClose}>
@@ -135,33 +189,31 @@ export default function CheckoutModal({ storeName, store, options, session, onCl
           {/* Contact */}
           <div className="space-y-2">
             <p className="text-sm font-bold text-gray-700">Your details</p>
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Full name *" className="w-full text-sm border border-gray-200 rounded-2xl px-4 py-3 outline-none focus:border-purple-400" />
-            <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="WhatsApp number * (e.g. 0803 123 4567)" inputMode="tel" className="w-full text-sm border border-gray-200 rounded-2xl px-4 py-3 outline-none focus:border-purple-400" />
-            <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email * (for your receipt)" type="email" className="w-full text-sm border border-gray-200 rounded-2xl px-4 py-3 outline-none focus:border-purple-400" />
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Full name *" className={inputCls} />
+            <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="WhatsApp number * (e.g. 0803 123 4567)" inputMode="tel" className={inputCls} />
+            <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email * (Paystack sends your receipt here)" type="email" className={inputCls} />
           </div>
 
           {/* Method */}
           <div className="space-y-2">
             <p className="text-sm font-bold text-gray-700">How do you want to get it?</p>
-            <div className="grid grid-cols-2 gap-2">
-              {options.deliveryEnabled && (
+            <div className="space-y-2">
+              {methods.map((m) => (
                 <button
+                  key={m.key}
                   type="button"
-                  onClick={() => setMethod("delivery")}
-                  className={`flex items-center gap-2 p-3 rounded-2xl border-2 text-sm font-bold transition-all ${method === "delivery" ? "border-purple-600 bg-purple-50 text-purple-700" : "border-gray-200 text-gray-600"}`}
+                  onClick={() => chooseMethod(m.key)}
+                  className={`w-full flex items-center gap-3 p-3 rounded-2xl border-2 text-left transition-all ${
+                    method === m.key ? "border-purple-600 bg-purple-50" : "border-gray-200"
+                  }`}
                 >
-                  <Truck size={18} /> Delivery
+                  <m.icon size={20} className={method === m.key ? "text-purple-700" : "text-gray-500"} />
+                  <div className="flex-1 min-w-0">
+                    <p className={`text-sm font-bold ${method === m.key ? "text-purple-700" : "text-gray-700"}`}>{m.title}</p>
+                    <p className="text-xs text-gray-400 truncate">{m.desc}</p>
+                  </div>
                 </button>
-              )}
-              {options.pickupEnabled && (
-                <button
-                  type="button"
-                  onClick={() => setMethod("pickup")}
-                  className={`flex items-center gap-2 p-3 rounded-2xl border-2 text-sm font-bold transition-all ${method === "pickup" ? "border-purple-600 bg-purple-50 text-purple-700" : "border-gray-200 text-gray-600"}`}
-                >
-                  <StoreIcon size={18} /> Pickup · Free
-                </button>
-              )}
+              ))}
             </div>
           </div>
 
@@ -176,14 +228,14 @@ export default function CheckoutModal({ storeName, store, options, session, onCl
             </div>
           )}
 
-          {method === "delivery" && (
+          {needsState && (
             <div className="space-y-3">
               <div>
-                <p className="text-xs text-gray-500 mb-1">State</p>
+                <p className="text-xs text-gray-500 mb-1">{method === "park" ? "Your state" : "State"}</p>
                 <RoundedSelect value={state} onChange={setState} options={stateOptions} placeholder="Select your state" />
               </div>
 
-              {sameState && (
+              {method === "delivery" && sameState && (
                 <div className="grid grid-cols-1 gap-2">
                   {[
                     { key: "same_city", label: `Within ${options.storeCity}`, fee: options.sameCityFee },
@@ -211,16 +263,59 @@ export default function CheckoutModal({ storeName, store, options, session, onCl
                 </div>
               )}
 
-              {state && !(sameState && zone === "same_city") && (
-                <input value={city} onChange={(e) => setCity(e.target.value)} placeholder="City / town *" className="w-full text-sm border border-gray-200 rounded-2xl px-4 py-3 outline-none focus:border-purple-400" />
+              {method === "delivery" && state && !(sameState && zone === "same_city") && (
+                <input value={city} onChange={(e) => setCity(e.target.value)} placeholder="City / town *" className={inputCls} />
               )}
 
-              <textarea value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Delivery address *" rows={2} className="w-full text-sm border border-gray-200 rounded-2xl px-4 py-3 outline-none focus:border-purple-400 resize-none" />
-              <input value={landmark} onChange={(e) => setLandmark(e.target.value)} placeholder="Nearest landmark (optional)" className="w-full text-sm border border-gray-200 rounded-2xl px-4 py-3 outline-none focus:border-purple-400" />
+              {method === "delivery" && (
+                <>
+                  <textarea value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Delivery address *" rows={2} className={`${inputCls} resize-none`} />
+                  <input value={landmark} onChange={(e) => setLandmark(e.target.value)} placeholder="Nearest landmark (optional)" className={inputCls} />
+                </>
+              )}
+
+              {method === "park" && (
+                <>
+                  <input value={city} onChange={(e) => setCity(e.target.value)} placeholder="City / town (optional)" className={inputCls} />
+                  <input
+                    value={parkName}
+                    onChange={(e) => setParkName(e.target.value)}
+                    placeholder="Park or terminal to collect from * (e.g. Jibowu park, Lagos)"
+                    className={inputCls}
+                  />
+                  <p className="text-xs text-gray-400 -mt-1">
+                    The store sends your order through a transport company or driver. You'll get the waybill number
+                    or the driver's phone number on WhatsApp to collect it.
+                  </p>
+                </>
+              )}
+
+              {/* Pay the delivery fee now or to the rider */}
+              {canPayRider && (
+                <div className="space-y-2">
+                  <p className="text-xs text-gray-500">Delivery fee ({fmtN(quote.fee)})</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {[
+                      { key: false, label: "Pay now", desc: "Add to this payment" },
+                      { key: true, label: "Pay the rider", desc: "When it arrives" },
+                    ].map((o) => (
+                      <button
+                        key={String(o.key)}
+                        type="button"
+                        onClick={() => setPayRider(o.key)}
+                        className={`p-3 rounded-2xl border-2 text-left transition-all ${payRider === o.key ? "border-purple-600 bg-purple-50" : "border-gray-200"}`}
+                      >
+                        <p className={`text-sm font-bold ${payRider === o.key ? "text-purple-700" : "text-gray-700"}`}>{o.label}</p>
+                        <p className="text-xs text-gray-400">{o.desc}</p>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
-          <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note for the seller (optional)" className="w-full text-sm border border-gray-200 rounded-2xl px-4 py-3 outline-none focus:border-purple-400" />
+          <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note for the seller (optional)" className={inputCls} />
 
           {/* Summary */}
           <div className="bg-gray-50 rounded-2xl p-4 space-y-1.5 text-sm">
@@ -235,8 +330,8 @@ export default function CheckoutModal({ storeName, store, options, session, onCl
               </div>
             )}
             <div className="flex justify-between text-gray-600">
-              <span>{quote.label || "Delivery"}</span>
-              <span>{quote.error ? "—" : fmtN(quote.fee)}</span>
+              <span>{quote.label || (method === "park" ? "Park pickup" : "Delivery")}</span>
+              <span>{quote.error ? "—" : riderCash ? "Pay rider" : fmtN(quote.fee)}</span>
             </div>
             <div className="flex justify-between text-gray-600">
               <span>Payment processing</span>
@@ -246,9 +341,14 @@ export default function CheckoutModal({ storeName, store, options, session, onCl
               <span className="font-bold text-gray-800">Total</span>
               <span className="text-xl font-black text-gray-800">{fmtN(total)}</span>
             </div>
+            {riderCash && (
+              <p className="text-xs text-amber-700 pt-1">
+                + {fmtN(quote.fee)} delivery fee — you pay the rider directly when your order arrives.
+              </p>
+            )}
           </div>
 
-          {quote.error && method === "delivery" && state && (
+          {quote.error && needsState && state && (
             <p className="text-sm text-red-500 text-center">{quote.error}</p>
           )}
 
@@ -263,7 +363,7 @@ export default function CheckoutModal({ storeName, store, options, session, onCl
 
           <button
             onClick={handlePay}
-            disabled={paying || (quote.error && !!state) || (method === "delivery" && !state)}
+            disabled={paying || (quote.error && !!state) || (needsState && !state)}
             className="w-full flex items-center justify-center gap-2 bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white py-4 rounded-2xl font-bold text-base transition-colors shadow-lg"
           >
             {paying ? <Loader2 size={18} className="animate-spin" /> : <Lock size={16} />}
