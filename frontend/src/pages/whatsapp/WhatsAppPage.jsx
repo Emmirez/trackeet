@@ -20,6 +20,8 @@ import {
   Bot,
   Copy,
   MessageCircle,
+  Smartphone,
+  ArrowLeft,
 } from "lucide-react";
 import { whatsappAPI, customerAPI } from "../../services/api.js";
 import { fmt, getInitials, avatarColor } from "../../utils/helpers.js";
@@ -248,10 +250,18 @@ export default function WhatsAppPage() {
   const [imagePreview, setImagePreview] = useState(null);
   const fileRef = useRef(null);
 
+  // Link with phone number (no second device needed)
+  const [linkMode, setLinkMode] = useState("qr"); // qr | phone
+  const [pairPhone, setPairPhone] = useState("");
+  const [pairCode, setPairCode] = useState("");
+  const [pairing, setPairing] = useState(false);
+  const onPhone =
+    typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
+
   const { data: status, refetch } = useQuery({
     queryKey: ["wa-status"],
     queryFn: () => whatsappAPI.getStatus().then((r) => r.data),
-    refetchInterval: 30000,
+    refetchInterval: pairCode ? 4000 : 30000, // check often while waiting for the code to be entered
   });
   const { data: settingsData } = useQuery({
     queryKey: ["wa-settings"],
@@ -436,6 +446,33 @@ export default function WhatsAppPage() {
 
   const connected = status?.connected;
 
+  // Once linked, close the phone-number view
+  useEffect(() => {
+    if (connected) {
+      setPairCode("");
+      setLinkMode("qr");
+    }
+  }, [connected]);
+
+  const requestPairCode = async () => {
+    if (pairPhone.replace(/\D/g, "").length < 10)
+      return toast.error("Enter your WhatsApp number");
+    setPairing(true);
+    setPairCode("");
+    try {
+      const { data } = await whatsappAPI.pair(pairPhone);
+      if (data.connected) {
+        refetch();
+        return;
+      }
+      setPairCode(data.code);
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Couldn't get a code. Please try again.");
+    } finally {
+      setPairing(false);
+    }
+  };
+
   return (
     <div className="space-y-5 animate-fade-in">
       <h1 className="page-title">WhatsApp Automation</h1>
@@ -470,8 +507,8 @@ export default function WhatsAppPage() {
             <div className="w-2 h-2 rounded-full bg-current" />
             {connected ? "Connected" : "Disconnected"}
           </div>
-          {!connected && (
-            <div className="flex flex-col items-center gap-3">
+          {!connected && linkMode === "qr" && (
+            <div className="flex flex-col items-center gap-3 w-full max-w-sm">
               {qr?.qr && (
                 <img
                   src={qr.qr}
@@ -480,11 +517,111 @@ export default function WhatsAppPage() {
                 />
               )}
               <p className="text-xs text-dark-400">
-                Open WhatsApp → More → Linked Devices → Link a Device → Scan QR
+                Scan with WhatsApp on another phone: More → Linked Devices → Link a Device
               </p>
-              <button onClick={refetch} className="btn btn-primary btn-sm">
+              <button onClick={refetch} className="btn btn-ghost btn-sm border border-dark-200 dark:border-gray-700">
                 Refresh QR Code
               </button>
+
+              {/* Link with phone number — for owners who only have this phone */}
+              <button
+                onClick={() => setLinkMode("phone")}
+                className={`relative w-full flex items-center justify-center gap-2 py-3.5 px-4 rounded-2xl bg-primary text-white font-bold text-sm shadow-lg hover:opacity-95 transition ${
+                  onPhone ? "animate-pulse" : ""
+                }`}
+              >
+                <Smartphone size={18} />
+                Only have this phone? Link with phone number instead
+                {onPhone && (
+                  <span className="absolute -top-2 right-3 bg-white text-primary text-[10px] font-bold px-2 py-0.5 rounded-full shadow">
+                    Recommended on phone
+                  </span>
+                )}
+              </button>
+            </div>
+          )}
+
+          {!connected && linkMode === "phone" && (
+            <div className="w-full max-w-sm text-left space-y-4">
+              <button
+                onClick={() => {
+                  setLinkMode("qr");
+                  setPairCode("");
+                }}
+                className="flex items-center gap-1 text-xs font-semibold text-primary"
+              >
+                <ArrowLeft size={14} /> Use QR code instead
+              </button>
+
+              {!pairCode ? (
+                <>
+                  <div>
+                    <label className="label">Your WhatsApp number</label>
+                    <input
+                      value={pairPhone}
+                      onChange={(e) => setPairPhone(e.target.value)}
+                      placeholder="e.g. 08012345678"
+                      inputMode="tel"
+                      className="input"
+                    />
+                    <p className="text-xs text-dark-400 mt-1">
+                      The number on the WhatsApp you want to connect.
+                    </p>
+                  </div>
+                  <button
+                    onClick={requestPairCode}
+                    disabled={pairing}
+                    className="btn btn-primary w-full py-3"
+                  >
+                    {pairing ? "Getting your code..." : "Get code"}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <div className="bg-white dark:bg-surface rounded-2xl p-4 text-center shadow-sm">
+                    <p className="text-xs text-dark-400 mb-1">Your linking code</p>
+                    <p className="text-3xl font-black tracking-[0.2em] text-dark dark:text-white font-mono">
+                      {pairCode}
+                    </p>
+                    <button
+                      onClick={() => {
+                        navigator.clipboard.writeText(pairCode.replace("-", ""));
+                        toast.success("Code copied");
+                      }}
+                      className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary"
+                    >
+                      <Copy size={12} /> Copy code
+                    </button>
+                  </div>
+
+                  <ol className="space-y-2 text-sm text-dark dark:text-white">
+                    {[
+                      "Open WhatsApp on this phone",
+                      "Tap ⋮ (Android) or Settings (iPhone) → Linked devices",
+                      "Tap Link a device → Link with phone number instead",
+                      "Type the code above",
+                    ].map((step, i) => (
+                      <li key={i} className="flex gap-2">
+                        <span className="w-5 h-5 rounded-full bg-primary text-white text-[11px] font-bold flex items-center justify-center flex-shrink-0">
+                          {i + 1}
+                        </span>
+                        {step}
+                      </li>
+                    ))}
+                  </ol>
+
+                  <p className="text-xs text-dark-400 text-center">
+                    Waiting for you to enter the code… This page updates by itself once it's linked.
+                  </p>
+                  <button
+                    onClick={requestPairCode}
+                    disabled={pairing}
+                    className="btn btn-ghost btn-sm w-full border border-dark-200 dark:border-gray-700"
+                  >
+                    {pairing ? "Getting a new code..." : "Code expired? Get a new code"}
+                  </button>
+                </>
+              )}
             </div>
           )}
           {connected && (

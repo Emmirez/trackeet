@@ -86,6 +86,7 @@ export const customerAPI = {
 
 export const whatsappAPI = {
   getStatus: () => api.get("/whatsapp/status"),
+  pair: (phone) => api.post("/whatsapp/pair", { phone }),
   getQR: () => api.get("/whatsapp/qr"),
   disconnect: () => api.post("/whatsapp/disconnect"),
   getSettings: () => api.get("/whatsapp/settings"),

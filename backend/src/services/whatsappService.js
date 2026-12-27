@@ -913,6 +913,43 @@ export const getWhatsAppQR = async (userId) => {
   return null;
 };
 
+// Link with phone number instead of QR (for owners who only have one phone).
+// Returns an 8-character code the owner types in WhatsApp → Linked devices.
+export const getWhatsAppPairingCode = async (userId, phone) => {
+  userId = userId.toString();
+  if (openSockets.has(userId)) return { connected: true };
+
+  const number = normalizePhone(String(phone || ""));
+  if (!/^\d{10,15}$/.test(number)) {
+    throw new Error("Enter your WhatsApp number, e.g. 08012345678");
+  }
+
+  // Already linked and just reconnecting — no code needed
+  const current = clients.get(userId);
+  if (current?.authState?.creds?.registered) {
+    throw new Error("This WhatsApp is already linked. Please wait a moment and refresh.");
+  }
+
+  if (!current) await initWhatsAppClient(userId);
+
+  // Wait until the connection to WhatsApp is ready (the first QR shows it is)
+  for (let i = 0; i < 30; i++) {
+    if (openSockets.has(userId)) return { connected: true };
+    if (qrCodes.has(userId) && clients.has(userId)) break;
+    await sleep(500);
+  }
+  const sock = clients.get(userId);
+  if (!sock || !qrCodes.has(userId)) {
+    throw new Error("Couldn't reach WhatsApp right now. Please try again.");
+  }
+
+  const raw = await sock.requestPairingCode(number);
+  const code = String(raw || "").replace(/[^A-Z0-9]/gi, "").toUpperCase();
+  if (code.length < 8) throw new Error("Couldn't get a code. Please try again.");
+  console.log(`Pairing code created for user ${userId}`);
+  return { code: `${code.slice(0, 4)}-${code.slice(4, 8)}` };
+};
+
 export const sendRawWhatsAppMessage = async (userId, phone, message) => {
   const sock = await getReadySocket(userId);
   await sock.sendMessage(getWaId(phone), { text: message });
