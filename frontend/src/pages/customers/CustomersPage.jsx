@@ -379,7 +379,7 @@ export default function CustomersPage() {
   return (
     <div className="space-y-5 animate-fade-in">
       <div className="section-header">
-        <div className="flex gap-2">
+        <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
           {(data?.customers || []).length > 0 && (
             <button
               onClick={() => (selectMode ? exitSelect() : setSelectMode(true))}
@@ -401,9 +401,9 @@ export default function CustomersPage() {
           </button>
           <button
             onClick={() => setShowModal(true)}
-            className="btn btn-primary flex-shrink-0 btn-sm"
+            className="btn btn-primary flex-shrink-0 btn-sm whitespace-nowrap"
           >
-            <Plus size={16} /> Add Customer
+            <Plus size={16} /> Add Contact
           </button>
         </div>
       </div>
