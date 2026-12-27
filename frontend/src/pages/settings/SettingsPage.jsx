@@ -796,6 +796,9 @@ function StoreInfoTab({ user, updateUser, qc }) {
         </div>
         <div>
           <label className="label">Phone Numbers</label>
+          <p className="text-xs text-dark-400 -mt-1 mb-2">
+            The first number is used for the Call Us button on your store. Chat with Us uses your connected WhatsApp.
+          </p>
           <div className="space-y-2">
             {form.contactPhones.map((phone, i) => (
               <div key={i} className="flex gap-2">
