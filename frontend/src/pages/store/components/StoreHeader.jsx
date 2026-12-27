@@ -25,8 +25,10 @@ export default function StoreHeader({
 }) {
   const categoryEmoji = CATEGORY_EMOJIS[store?.category] || "🏪";
 
+  // Call Us: first "Contact Us" number from Store Info, otherwise the main phone
   const handleCall = () => {
-    if (store?.phone) window.location.href = `tel:${store.phone}`;
+    const num = (store?.callPhone || store?.phone || "").replace(/[^\d+]/g, "");
+    if (num) window.location.href = `tel:${num}`;
   };
 
   // Branding overrides
@@ -78,12 +80,11 @@ export default function StoreHeader({
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-2xl font-black">{store?.name}</h1>
-              {store?.verified ||
-                (true && (
-                  <span className="text-[10px] font-bold bg-blue-500 text-white px-2 py-0.5 rounded-full flex items-center gap-1 flex-shrink-0">
-                    ✓ Verified
-                  </span>
-                ))}
+              {store?.verified && (
+                <span className="text-[10px] font-bold bg-blue-500 text-white px-2 py-0.5 rounded-full flex items-center gap-1 flex-shrink-0">
+                  ✓ Verified
+                </span>
+              )}
             </div>
             {store?.address && (
               <div className="flex items-center gap-1 mt-1 opacity-80">

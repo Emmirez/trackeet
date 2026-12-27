@@ -126,14 +126,14 @@ function StoreContent({
 
   const getWaPhone = () => {
     const phone = store.phone?.replace(/\D/g, "") || "";
-    return phone.startsWith("0") ? "234" + phone.slice(1) : phone;
+    if (phone.startsWith("0")) return "234" + phone.slice(1); // 0803... → 234803...
+    if (/^[789]\d{9}$/.test(phone)) return "234" + phone; // 803... (missing 0)
+    return phone; // already 234...
   };
 
   const handleWhatsAppOrder = (product, quantity = 1, booking = {}) => {
     const waPhone = getWaPhone();
     if (!waPhone) return;
-
-    trackPixel("Contact", { content_name: product.name, value: product.price * quantity });
 
     trackPixel("Contact", { content_name: product.name, value: product.price * quantity });
 
@@ -561,7 +561,7 @@ function StoreContent({
                         WhatsApp
                       </p>
                       <a
-                        href={`https://wa.me/${store.phone?.replace(/\D/g, "").replace(/^0/, "234")}`}
+                        href={`https://wa.me/${getWaPhone()}`}
                         target="_blank"
                         rel="noreferrer"
                         className="flex items-center gap-3 p-3 bg-gray-50 rounded-2xl hover:bg-green-50 transition-colors"

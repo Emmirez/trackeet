@@ -291,13 +291,15 @@ export const getStorefront = asyncHandler(async (req, res) => {
       refundPolicy: owner.refundPolicy,
       contactEmail: owner.contactEmail,
       contactPhones: owner.contactPhones,
+      // "Call Us" uses the first Contact Us number, or the owner's phone
+      callPhone: (owner.contactPhones || []).find((p) => p?.trim()) || owner.phone,
       metaPixelId: owner.plan && owner.plan !== "free" ? owner.metaPixelId || "" : "",
       stats: {
         orders: orderCount,
         rating: avgRating,
         totalReviews,
       },
-      verified: owner.subscriptionPlan && owner.subscriptionPlan !== "free",
+      verified: !!owner.plan && owner.plan !== "free", // paid plans get the Verified badge
     },
     products,
     featured,
