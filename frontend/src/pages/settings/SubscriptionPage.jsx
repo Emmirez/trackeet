@@ -105,10 +105,16 @@ export default function SubscriptionPage() {
       setVerifying(true);
       subscriptionAPI
         .verify({ reference })
-        .then(() => {
+        .then((r) => {
           setVerified(true);
-          toast.success("🎉 Payment successful! Your plan has been upgraded.");
-          qc.invalidateQueries(["subscription"]);
+          const s = r.data?.subscription;
+          toast.success(
+            s?.status === "scheduled"
+              ? `Payment received! Your ${s.plan} plan starts on ${fmt.date(s.startDate)}.`
+              : "🎉 Payment successful! Your plan has been upgraded.",
+          );
+          qc.invalidateQueries({ queryKey: ["subscription"] });
+          qc.invalidateQueries({ queryKey: ["sub-quotes"] });
          // Refresh user data from server
           useAuthStore.getState().refreshUser();
           localStorage.removeItem("paystack_ref");
@@ -125,15 +131,53 @@ export default function SubscriptionPage() {
     queryFn: () => subscriptionAPI.getCurrent().then((r) => r.data),
   });
 
+  const { data: quoteData } = useQuery({
+    queryKey: ["sub-quotes", annual],
+    queryFn: () => subscriptionAPI.quotes({ annual: annual ? 1 : 0 }).then((r) => r.data),
+  });
+  const quotes = quoteData?.quotes;
+  const activeSub = current?.subscription;
+
+  // Button text + note for each plan, based on the user's current plan
+  const planAction = (plan) => {
+    const q = quotes?.[plan.id];
+    if (!q || q.type === "new") return { label: "Upgrade", note: null };
+    if (q.type === "blocked") return { label: "Not available", note: q.blocked, disabled: true };
+    if (q.type === "upgrade") {
+      return {
+        label: `Upgrade — ₦${q.amount.toLocaleString()}`,
+        note: q.credit > 0 ? `Includes ₦${q.credit.toLocaleString()} credit for the unused days of your current plan.` : null,
+      };
+    }
+    if (q.type === "downgrade") {
+      return {
+        label: `Switch to ${plan.name}`,
+        note: `Starts on ${fmt.date(q.startsAt)}, when your current plan ends. You keep your current plan until then.`,
+      };
+    }
+    const toYearly = annual && activeSub && !activeSub.annual;
+    return {
+      label: toYearly ? "Switch to yearly" : annual ? "Renew for a year" : "Renew for a month",
+      note: `Adds ${annual ? "1 year" : "1 month"} after ${fmt.date(q.startsAt)}.`,
+    };
+  };
+
   const { mutate: initiate, isPending } = useMutation({
     mutationFn: subscriptionAPI.initiate,
     onSuccess: (res) => {
+      if (res.data.activated) {
+        toast.success("🎉 Done! Your plan has been updated.");
+        qc.invalidateQueries({ queryKey: ["subscription"] });
+        qc.invalidateQueries({ queryKey: ["sub-quotes"] });
+        useAuthStore.getState().refreshUser();
+        return;
+      }
       if (res.data.paymentUrl) {
         localStorage.setItem("paystack_ref", res.data.reference);
         window.location.href = res.data.paymentUrl;
       }
     },
-    onError: () => toast.error("Failed to initiate payment"),
+    onError: (err) => toast.error(err.response?.data?.message || "Failed to initiate payment"),
   });
 
   const { mutate: validatePromo, isPending: validating } = useMutation({
@@ -150,7 +194,7 @@ export default function SubscriptionPage() {
 
   const handleApplyPromo = (plan) => {
     if (!promoCode.trim()) return toast.error("Enter a promo code");
-    const price = annual ? Math.round(plan.price * 0.8 * 12) : plan.price;
+    const price = quotes?.[plan.id]?.amount ?? (annual ? Math.round(plan.price * 0.8 * 12) : plan.price);
     validatePromo({ code: promoCode, plan: plan.id, amount: price });
     setSelectedPlan(plan);
   };
@@ -217,8 +261,13 @@ export default function SubscriptionPage() {
             </h2>
           </div>
           <p className="text-white/80 text-sm">
-            Renews on {fmt.date(current.subscription.endDate)}
+            Active until {fmt.date(current.subscription.endDate)}
           </p>
+          {current.scheduled?.map((s) => (
+            <p key={s._id} className="text-white text-sm font-semibold mt-1">
+              Next: {s.plan.charAt(0).toUpperCase() + s.plan.slice(1)} plan from {fmt.date(s.startDate)}
+            </p>
+          ))}
         </div>
       )}
 
@@ -275,7 +324,7 @@ export default function SubscriptionPage() {
                 </li>
               ))}
             </ul>
-            {user?.plan === plan.id ? (
+            {user?.plan === plan.id && !(plan.price > 0 && activeSub) ? (
               <div className="btn btn-ghost border border-success text-success cursor-default">
                 Current Plan
               </div>
@@ -337,7 +386,7 @@ export default function SubscriptionPage() {
 
                 <button
                   onClick={() => handleUpgrade(plan)}
-                  disabled={isPending}
+                  disabled={isPending || planAction(plan).disabled}
                   className="btn btn-primary w-full"
                 >
                   {isPending ? (
@@ -346,11 +395,14 @@ export default function SubscriptionPage() {
                     <>
                       {appliedPromo && selectedPlan?.id === plan.id
                         ? `Pay ₦${appliedPromo.finalAmount.toLocaleString()}`
-                        : "Upgrade"}
+                        : planAction(plan).label}
                       <ArrowRight size={14} />
                     </>
                   )}
                 </button>
+                {planAction(plan).note && (
+                  <p className="text-[11px] text-dark-400 text-center leading-snug">{planAction(plan).note}</p>
+                )}
               </div>
             )}
           </div>

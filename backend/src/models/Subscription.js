@@ -10,7 +10,7 @@ const subscriptionSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ["active", "expired", "cancelled", "pending"],
+      enum: ["active", "expired", "cancelled", "pending", "scheduled", "replaced", "activating"],
       default: "pending",
     },
     amount: { type: Number, required: true },
@@ -24,6 +24,9 @@ const subscriptionSchema = new mongoose.Schema(
       enum: ["paystack", "flutterwave", "bank_transfer", "stripe"],
     },
     paymentVerified: { type: Boolean, default: false },
+    changeType: { type: String }, // new | upgrade | downgrade | renew
+    credit: { type: Number, default: 0 }, // credit for unused days of the previous plan
+    replacedAt: { type: Date }, // when an upgrade replaced this plan
   },
   { timestamps: true },
 );

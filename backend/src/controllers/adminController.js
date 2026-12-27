@@ -8,6 +8,7 @@ import { asyncHandler, AppError } from "../utils/appError.js";
 import dayjs from "dayjs";
 import PlatformSettings from "../models/PlatformSettings.js";
 import WhatsAppSettings from "../models/WhatsAppSettings.js";
+import { activateSubscription } from "../services/subscriptionService.js";
 
 export const getStats = asyncHandler(async (req, res) => {
   const [totalUsers, activeSubs, totalInvoices, openTickets] =
@@ -563,21 +564,19 @@ export const verifyPayment = asyncHandler(async (req, res) => {
   );
   if (!sub) throw new AppError("Subscription not found", 404);
 
-  const months = sub.annual ? 12 : 1;
-  sub.status = "active";
-  sub.paymentVerified = true;
-  sub.startDate = new Date();
-  sub.endDate = new Date(Date.now() + months * 30 * 24 * 60 * 60 * 1000);
-  await sub.save();
-
-  await User.findByIdAndUpdate(sub.user._id, { plan: sub.plan });
+  if (sub.status !== "pending") throw new AppError("This payment has already been processed", 400);
+  await activateSubscription(sub);
+  const updated = await Subscription.findById(sub._id);
+  const scheduled = updated.status === "scheduled";
 
   // Notify user
   const notif = await Notification.create({
     user: sub.user._id,
     type: "subscription",
     title: "🎉 Payment Verified!",
-    message: `Your ${sub.plan} plan is now active. Enjoy your upgraded features!`,
+    message: scheduled
+      ? `Payment received! Your ${sub.plan} plan starts on ${updated.startDate.toDateString()}, when your current plan ends.`
+      : `Your ${sub.plan} plan is now active. Enjoy your upgraded features!`,
     link: "/dashboard/subscription",
   });
 

@@ -181,6 +181,7 @@ export const subscriptionAPI = {
   getCurrent: () => api.get("/subscriptions/current"),
   initiate: (d) => api.post("/subscriptions/initiate", d),
   verify: (d) => api.post("/subscriptions/verify", d),
+  quotes: (params) => api.get("/subscriptions/quote", { params }),
 };
 
 export const notificationAPI = {

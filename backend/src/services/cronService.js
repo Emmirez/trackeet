@@ -7,6 +7,7 @@ import dayjs from "dayjs";
 import { processRecurringInvoices } from "../controllers/recurringController.js";
 import Subscription from "../models/Subscription.js";
 import { startCheckoutReminders } from "./checkoutReminderService.js";
+import { processSubscriptionRollover } from "./subscriptionService.js";
 
 
 const markOverdue = async () => {
@@ -214,18 +215,27 @@ export const initCrons = () => {
   cron.schedule("0 0 * * *", async () => {
     console.log("Checking expired subscriptions...");
     try {
-      const expiredSubs = await Subscription.find({
-        status: "active",
-        endDate: { $lt: new Date() },
-      });
+      // Start scheduled plans, then end expired ones.
+      // Only users with NO other active plan are downgraded to Free.
+      const { started, downgraded: expiredSubs } = await processSubscriptionRollover();
+
+      for (const sub of started) {
+        try {
+          const { emitToUser } = await import("../config/socket.js");
+          const Notification = (await import("../models/Notification.js")).default;
+          const notif = await Notification.create({
+            user: sub.user,
+            type: "subscription",
+            title: "✅ Your new plan has started",
+            message: `Your ${sub.plan} plan is now active.`,
+            link: "/dashboard/subscription",
+          });
+          emitToUser(sub.user.toString(), "notification", notif);
+          emitToUser(sub.user.toString(), "plan_upgraded", { plan: sub.plan });
+        } catch {}
+      }
 
       for (const sub of expiredSubs) {
-        // Mark subscription as expired
-        sub.status = "expired";
-        await sub.save();
-
-        // Downgrade user to free plan
-        await User.findByIdAndUpdate(sub.user, { plan: "free" });
 
         // Notify user
         const { emitToUser } = await import("../config/socket.js");

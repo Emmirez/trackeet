@@ -210,9 +210,9 @@ export default function HelpWidget() {
                 {view.type !== "home" ? (
                   <button
                     onClick={() => setView({ type: "home" })}
-                    className="flex items-center gap-1 text-sm font-semibold text-white/90 hover:text-white"
+                    className="flex items-center gap-1.5 h-8 pl-2.5 pr-3.5 rounded-full bg-white/15 hover:bg-white/25 text-sm font-semibold text-white transition-colors"
                   >
-                    <ArrowLeft size={16} /> Back
+                    <ArrowLeft size={15} /> Back
                   </button>
                 ) : (
                   <span className="text-sm font-semibold text-white/90">Help & Support</span>

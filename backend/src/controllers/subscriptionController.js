@@ -6,6 +6,12 @@ import { emitToUser } from "../config/socket.js";
 import axios from "axios";
 import Referral from "../models/Referral.js";
 import crypto from "crypto";
+import {
+  quoteChange,
+  activateSubscription,
+  getCurrentSub,
+  getScheduledSubs,
+} from "../services/subscriptionService.js";
 
 const PLANS = {
   starter: { monthly: 2000, annual: 19200 },
@@ -39,17 +45,37 @@ export const getPlans = asyncHandler(async (req, res) => {
 });
 
 export const getCurrentSubscription = asyncHandler(async (req, res) => {
-  const subscription = await Subscription.findOne({
-    user: req.user._id,
-    status: "active",
-  }).sort({ createdAt: -1 });
-  res.json({ success: true, subscription });
+  const subscription = await getCurrentSub(req.user._id);
+  const scheduled = await getScheduledSubs(req.user._id);
+  res.json({ success: true, subscription, scheduled });
+});
+
+// What each plan would cost right now (credit, start date) for the chosen period
+export const getQuotes = asyncHandler(async (req, res) => {
+  const annual = req.query.annual === "1" || req.query.annual === "true";
+  const quotes = {};
+  for (const planId of Object.keys(PLANS)) {
+    const price = annual ? PLANS[planId].annual : PLANS[planId].monthly;
+    const q = await quoteChange(req.user._id, planId, annual, price);
+    quotes[planId] = {
+      type: q.type,
+      price: q.price,
+      credit: q.credit,
+      amount: q.amount,
+      startsAt: q.startsAt || null,
+      blocked: q.blocked || null,
+    };
+  }
+  res.json({ success: true, quotes });
 });
 
 export const initiateSubscription = asyncHandler(async (req, res) => {
   const { planId, annual, paymentMethod = "paystack", promoCodeId } = req.body;
   if (!PLANS[planId]) throw new AppError("Invalid plan", 400);
-  let amount = annual ? PLANS[planId].annual : PLANS[planId].monthly;
+  const fullPrice = annual ? PLANS[planId].annual : PLANS[planId].monthly;
+  const quote = await quoteChange(req.user._id, planId, !!annual, fullPrice);
+  if (quote.blocked) throw new AppError(quote.blocked, 400);
+  let amount = quote.amount;
 
   // Apply free months balance
   const userData = await User.findById(req.user._id).select(
@@ -84,6 +110,23 @@ export const initiateSubscription = asyncHandler(async (req, res) => {
     }
   }
 
+  // Fully covered by credit / promo / free months — activate straight away
+  if (amount < 100) {
+    const sub = await Subscription.create({
+      user: req.user._id,
+      plan: planId,
+      amount: 0,
+      annual,
+      paymentMethod: "paystack",
+      status: "pending",
+      credit: quote.credit,
+      changeType: quote.type,
+    });
+    await activateSubscription(sub);
+    const fresh = await Subscription.findById(sub._id);
+    return res.json({ success: true, activated: true, subscription: fresh });
+  }
+
   if (paymentMethod === "bank_transfer") {
     const sub = await Subscription.create({
       user: req.user._id,
@@ -92,6 +135,8 @@ export const initiateSubscription = asyncHandler(async (req, res) => {
       annual,
       paymentMethod: "bank_transfer",
       status: "pending",
+      credit: quote.credit,
+      changeType: quote.type,
     });
     return res.json({
       success: true,
@@ -125,6 +170,8 @@ export const initiateSubscription = asyncHandler(async (req, res) => {
     annual,
     paymentMethod: "paystack",
     paystackRef: response.data.data.reference,
+    credit: quote.credit,
+    changeType: quote.type,
     status: "pending",
   });
 
@@ -146,17 +193,12 @@ export const verifySubscription = asyncHandler(async (req, res) => {
     throw new AppError("Payment verification failed", 400);
   }
 
-  const sub = await Subscription.findOne({ paystackRef: reference });
+  let sub = await Subscription.findOne({ paystackRef: reference });
   if (!sub) throw new AppError("Subscription not found", 404);
 
-  const months = sub.annual ? 12 : 1;
-  sub.status = "active";
-  sub.paymentVerified = true;
-  sub.startDate = new Date();
-  sub.endDate = new Date(Date.now() + months * 30 * 24 * 60 * 60 * 1000);
-  await sub.save();
-
-  await User.findByIdAndUpdate(sub.user, { plan: sub.plan });
+  const firstTime = await activateSubscription(sub);
+  sub = await Subscription.findById(sub._id);
+  if (!firstTime) return res.json({ success: true, subscription: sub }); // already handled (e.g. by the webhook)
 
   // Referral bonus
   const upgradedUser = await User.findById(sub.user);
@@ -238,15 +280,7 @@ export const paystackWebhook = asyncHandler(async (req, res) => {
     const reference = event.data.reference;
 
     const sub = await Subscription.findOne({ paystackRef: reference });
-    if (sub && sub.status !== "active") {
-      const months = sub.annual ? 12 : 1;
-      sub.status = "active";
-      sub.paymentVerified = true;
-      sub.startDate = new Date();
-      sub.endDate = new Date(Date.now() + months * 30 * 24 * 60 * 60 * 1000);
-      await sub.save();
-
-      await User.findByIdAndUpdate(sub.user, { plan: sub.plan });
+    if (sub && (await activateSubscription(sub))) {
 
       // Referral bonus logic (same as verifySubscription)
       const upgradedUser = await User.findById(sub.user);
