@@ -142,7 +142,8 @@ export default function CheckoutSettingsPanel() {
           </p>
           <p className="text-dark-400 text-xs mt-0.5">
             Customers pay with Paystack (card, transfer or USSD) and the money goes straight to your bank.
-            Customers cover Paystack's fee; Trackeet keeps {data.feePercent ?? 1}% of each sale.
+            Customers cover Paystack's fee, and a {data.feePercent ?? 1}% service fee applies to each online
+            sale. Payments reach your bank the next business day (weekends and public holidays excluded).
             {data.feePercent === 1 && " Upgrade to any paid plan to pay only 0.5%."}    
           </p>
         </div>

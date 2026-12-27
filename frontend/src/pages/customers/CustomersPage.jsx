@@ -13,6 +13,7 @@ import {
   Upload,
   Download,
   CheckCircle,
+  Contact,
 } from "lucide-react";
 import { customerAPI } from "../../services/api.js";
 import { fmt, getInitials, avatarColor } from "../../utils/helpers.js";
@@ -108,6 +109,44 @@ export default function CustomersPage() {
       }
     };
     reader.readAsText(file);
+  };
+
+  // Phone contact picker (Chrome on Android). Not available on iPhone or desktop.
+  const canPickContacts =
+    typeof window !== "undefined" &&
+    "contacts" in navigator &&
+    "ContactsManager" in window;
+
+  const handlePickContacts = async () => {
+    try {
+      const picked = await navigator.contacts.select(["name", "tel", "email"], {
+        multiple: true,
+      });
+      const contacts = picked
+        .map((c) => ({
+          name: (c.name?.[0] || "").trim(),
+          phone: (c.tel?.[0] || "").replace(/[^\d+]/g, ""),
+          email: (c.email?.[0] || "").trim(),
+          businessName: "",
+        }))
+        .filter((c) => c.name || c.phone);
+      if (!contacts.length) return;
+
+      // Add to anything already picked, without repeating a phone number
+      setCsvData((prev) => {
+        const seen = new Set(prev.map((r) => r.phone));
+        return [
+          ...prev,
+          ...contacts.filter((c) => !c.phone || !seen.has(c.phone)),
+        ];
+      });
+      setCsvError("");
+      toast.success(
+        `Added ${contacts.length} contact${contacts.length > 1 ? "s" : ""}`,
+      );
+    } catch {
+      // Owner closed the picker — nothing to do
+    }
   };
 
   const handleCSVUpload = (e) => {
@@ -212,13 +251,12 @@ export default function CustomersPage() {
   return (
     <div className="space-y-5 animate-fade-in">
       <div className="section-header">
-        
         <div className="flex gap-2">
           <button
             onClick={() => setShowImport(true)}
             className="btn btn-ghost flex-shrink-0 border border-dark-200 dark:border-gray-700 btn-sm"
           >
-            <Upload size={16} /> Import CSV
+            <Upload size={16} /> Import
           </button>
           <button
             onClick={() => setShowModal(true)}
@@ -257,7 +295,7 @@ export default function CustomersPage() {
               onClick={() => setShowImport(true)}
               className="btn btn-ghost border border-dark-200 dark:border-gray-700 btn-sm"
             >
-              <Upload size={16} /> Import CSV
+              <Upload size={16} /> Import
             </button>
             <button
               onClick={() => setShowModal(true)}
@@ -409,10 +447,10 @@ export default function CustomersPage() {
             <div className="flex items-center justify-between p-5 border-b border-dark-200 dark:border-gray-700 sticky top-0 bg-white dark:bg-surface">
               <div>
                 <h3 className="font-bold text-dark dark:text-white">
-                  Import Customers from CSV
+                  Import Customers
                 </h3>
                 <p className="text-xs text-dark-400">
-                  Upload a spreadsheet to bulk add customers
+                  Pick from your phone contacts or upload a file
                 </p>
               </div>
               <button
@@ -477,6 +515,32 @@ export default function CustomersPage() {
                 </div>
               ) : (
                 <>
+                  {/* Pick straight from phone contacts (Android Chrome) */}
+                  {canPickContacts && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={handlePickContacts}
+                        className="w-full flex items-center gap-3 p-4 rounded-2xl bg-primary text-white text-left shadow-lg hover:opacity-95 transition"
+                      >
+                        <div className="w-11 h-11 rounded-xl bg-white/20 flex items-center justify-center flex-shrink-0">
+                          <Contact size={22} />
+                        </div>
+                        <div>
+                          <p className="font-bold text-sm">Choose from phone contacts</p>
+                          <p className="text-xs text-white/80">
+                            Tick as many as you want and add them at once
+                          </p>
+                        </div>
+                      </button>
+                      <div className="flex items-center gap-3 text-xs text-dark-400">
+                        <span className="flex-1 h-px bg-dark-200 dark:bg-gray-700" />
+                        or upload a file
+                        <span className="flex-1 h-px bg-dark-200 dark:bg-gray-700" />
+                      </div>
+                    </>
+                  )}
+
                   {/* CSV format guide */}
                   <div className="p-3 bg-primary-light dark:bg-primary/10 rounded-xl">
                     <p className="text-xs font-semibold text-primary mb-2">
