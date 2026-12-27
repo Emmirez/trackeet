@@ -379,11 +379,11 @@ export default function CustomersPage() {
   return (
     <div className="space-y-5 animate-fade-in">
       <div className="section-header">
-        <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+        <div className="flex items-center gap-2 w-full sm:w-auto sm:justify-end">
           {(data?.customers || []).length > 0 && (
             <button
               onClick={() => (selectMode ? exitSelect() : setSelectMode(true))}
-              className={`btn flex-shrink-0 btn-sm ${
+              className={`btn btn-sm flex-1 sm:flex-none justify-center whitespace-nowrap px-2 sm:px-4 text-[13px] sm:text-sm ${
                 selectMode
                   ? "btn-primary"
                   : "btn-ghost border border-dark-200 dark:border-gray-700"
@@ -395,13 +395,13 @@ export default function CustomersPage() {
           )}
           <button
             onClick={() => setShowImport(true)}
-            className="btn btn-ghost flex-shrink-0 border border-dark-200 dark:border-gray-700 btn-sm"
+            className="btn btn-ghost btn-sm flex-1 sm:flex-none justify-center whitespace-nowrap px-2 sm:px-4 text-[13px] sm:text-sm border border-dark-200 dark:border-gray-700"
           >
             <Upload size={16} /> Import
           </button>
           <button
             onClick={() => setShowModal(true)}
-            className="btn btn-primary flex-shrink-0 btn-sm whitespace-nowrap"
+            className="btn btn-primary btn-sm flex-[1.3] sm:flex-none justify-center whitespace-nowrap px-2 sm:px-4 text-[13px] sm:text-sm"
           >
             <Plus size={16} /> Add Contact
           </button>
