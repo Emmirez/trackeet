@@ -3,6 +3,7 @@ import { optimizeImg } from "../../utils/image.js";
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { productAPI } from "../../services/api.js";
+import { initMetaPixel, trackPixel } from "../../utils/metaPixel.js";
 
 import FashionStore from "./themes/FashionStore.jsx";
 import FoodStore from "./themes/FoodStore.jsx";
@@ -132,6 +133,10 @@ function StoreContent({
     const waPhone = getWaPhone();
     if (!waPhone) return;
 
+    trackPixel("Contact", { content_name: product.name, value: product.price * quantity });
+
+    trackPixel("Contact", { content_name: product.name, value: product.price * quantity });
+
     if (product._id) {
       productAPI.trackOrder?.(product._id).catch(() => {});
       productAPI.trackView?.(product._id).catch(() => {});
@@ -185,11 +190,23 @@ function StoreContent({
 
   const handleAddToCart = (product, quantity = 1) => {
     for (let i = 0; i < quantity; i++) addItem(product);
+    trackPixel("AddToCart", {
+      content_ids: [product._id],
+      content_name: product.name,
+      content_type: "product",
+      value: product.price * quantity,
+    });
   };
 
   const handleProductView = (product) => {
     if (product?._id) {
       productAPI.trackView?.(product._id).catch(() => {});
+      trackPixel("ViewContent", {
+        content_ids: [product._id],
+        content_name: product.name,
+        content_type: "product",
+        value: product.price,
+      });
       addRecentlyViewed(store.storeName, {
         _id: product._id,
         name: product.name,
@@ -227,6 +244,7 @@ function StoreContent({
   const handleWhatsAppContact = () => {
     const waPhone = getWaPhone();
     if (!waPhone) return;
+    trackPixel("Contact");
     const msg = encodeURIComponent(
       `Hello! 👋 I found your store on Trackeet and I'd like to know more.`,
     );
@@ -622,6 +640,10 @@ export default function StorefrontPage({ defaultProduct }) {
     queryKey: ["storefront", storeName],
     queryFn: () => productAPI.getStorefront(storeName).then((r) => r.data),
   });
+
+  useEffect(() => {
+    if (data?.store?.metaPixelId) initMetaPixel(data.store.metaPixelId);
+  }, [data?.store?.metaPixelId]);
 
   useEffect(() => {
     // Force light mode on storefront

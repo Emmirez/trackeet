@@ -9,6 +9,7 @@ import {
   getCheckoutOptions,
   initializeCheckout,
   verifyCheckout,
+  resumeCheckout,
   getStoreOrders,
   updateStoreOrderStatus,
 } from "../controllers/checkoutController.js";
@@ -19,6 +20,7 @@ const r = express.Router();
 r.get("/store/:storeName/options", getCheckoutOptions);
 r.post("/store/:storeName/initialize", initializeCheckout);
 r.get("/verify/:reference", verifyCheckout);
+r.post("/resume/:reference", resumeCheckout);
 
 // Store owner
 r.use(protect);

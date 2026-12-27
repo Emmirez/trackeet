@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 const saleItemSchema = new mongoose.Schema(
   {
     name: { type: String, required: true },
+    product: { type: mongoose.Schema.Types.ObjectId, ref: "Product", default: null }, // linked product (stock)
     quantity: { type: Number, required: true, min: 1 },
     unitPrice: { type: Number, required: true, min: 0 },
     total: { type: Number, default: 0 },

@@ -10,6 +10,16 @@ import {
 } from "lucide-react";
 import { trackingAPI } from "../../../services/api.js";
 import dayjs from "dayjs";
+import { Link } from "react-router-dom";
+
+const CHECKOUT_STATUS = {
+  confirmed: "Payment confirmed",
+  processing: "Being prepared",
+  ready: "Ready for pickup",
+  shipped: "On the way",
+  delivered: "Delivered",
+  cancelled: "Cancelled",
+};
 
 const fmtN = (n) => "₦" + (n || 0).toLocaleString("en-NG");
 
@@ -56,7 +66,7 @@ export default function OrderTrackingModal({ open, onClose, storeName }) {
     setError("");
     setOrder(null);
     try {
-      const res = await trackingAPI.track(invoiceNumber.trim());
+      const res = await trackingAPI.track(invoiceNumber.trim(), storeName);
       setOrder(res.data.order);
     } catch (err) {
       setError(err.response?.data?.message || "Order not found");
@@ -98,7 +108,7 @@ export default function OrderTrackingModal({ open, onClose, storeName }) {
         <div className="flex items-center justify-between p-5 border-b border-gray-100">
           <div>
             <h3 className="font-black text-gray-800 text-lg">Track Order</h3>
-            <p className="text-xs text-gray-400">Enter your invoice number</p>
+            <p className="text-xs text-gray-400">Enter your order or invoice number</p>
           </div>
           <button
             onClick={() => {
@@ -120,7 +130,7 @@ export default function OrderTrackingModal({ open, onClose, storeName }) {
               value={invoiceNumber}
               onChange={(e) => setInvoiceNumber(e.target.value.toUpperCase())}
               onKeyDown={(e) => e.key === "Enter" && handleTrack()}
-              placeholder="e.g. INV-2026-0001"
+              placeholder="e.g. ORD-AB12CD or INV-2026-0001"
               className="flex-1 border-2 border-gray-200 rounded-2xl px-4 py-3 text-sm font-mono font-bold outline-none focus:border-purple-400 transition-colors"
             />
             <button
@@ -144,8 +154,35 @@ export default function OrderTrackingModal({ open, onClose, storeName }) {
             </div>
           )}
 
+          {/* Online (Paystack) order */}
+          {order?.type === "checkout" && (
+            <div className="space-y-3">
+              <div className="p-4 bg-gray-50 rounded-2xl space-y-2">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs text-gray-400">Order Number</p>
+                  <p className="text-sm font-black text-gray-800 font-mono">{order.orderNumber}</p>
+                </div>
+                <div className="flex items-center justify-between">
+                  <p className="text-xs text-gray-400">Amount paid</p>
+                  <p className="text-sm font-black text-purple-600">{fmtN(order.totalAmount)}</p>
+                </div>
+                <div className="flex items-center justify-between">
+                  <p className="text-xs text-gray-400">Status</p>
+                  <p className="text-sm font-bold text-gray-800">{CHECKOUT_STATUS[order.status] || order.status}</p>
+                </div>
+              </div>
+              <Link
+                to={`/store/${storeName}/order/${order.reference}`}
+                onClick={onClose}
+                className="block w-full text-center bg-purple-600 hover:bg-purple-700 text-white py-3.5 rounded-2xl font-bold transition-colors"
+              >
+                View order progress
+              </Link>
+            </div>
+          )}
+
           {/* Order result */}
-          {order && (
+          {order && order.type !== "checkout" && (
             <div className="space-y-4">
               {/* Order info */}
               <div className="p-4 bg-gray-50 rounded-2xl space-y-2">

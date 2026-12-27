@@ -26,6 +26,7 @@ import useAuthStore from "../../store/authStore.js";
 import toast from "react-hot-toast";
 import imageCompression from "browser-image-compression";
 import StoreQRModal from "../../components/StoreQRModal.jsx";
+import LowStockCard from "./LowStockCard.jsx";
 import VariantEditor from "../../components/VariantEditor.jsx";
 
 function ProductImageCarousel({ images, name }) {
@@ -184,7 +185,7 @@ const CATEGORY_CONFIG = {
       },
       {
         key: "whatsappOrderable",
-        label: "💬 WhatsApp Orders",
+        label: "💬 Orders",
         desc: "Allow ordering via WhatsApp",
       },
     ],
@@ -656,6 +657,7 @@ const DEFAULT_FORM = {
   comparePrice: "",
   category: "",
   stockCount: "",
+  lowStockAlert: "",
   inStock: true,
   isFeatured: false,
   isTrending: false,
@@ -829,7 +831,8 @@ export default function ProductsPage() {
       price: p.price,
       comparePrice: p.comparePrice || "",
       category: p.category || "",
-      stockCount: p.stockCount || "",
+      stockCount: p.stockCount ?? "",
+      lowStockAlert: p.lowStockAlert ?? "",
       inStock: p.inStock,
       isFeatured: p.isFeatured,
       isTrending: p.isTrending,
@@ -888,7 +891,8 @@ export default function ProductsPage() {
       ...form,
       price: Math.round(parseFloat(form.price)),
       comparePrice: form.comparePrice ? Math.round(parseFloat(form.comparePrice)) : null,
-      stockCount: form.stockCount ? parseInt(form.stockCount) : null,
+      stockCount: form.stockCount === "" ? null : parseInt(form.stockCount),
+      lowStockAlert: form.lowStockAlert === "" ? null : parseInt(form.lowStockAlert),
       tags: form.tags
         .split(",")
         .map((t) => t.trim())
@@ -1351,13 +1355,12 @@ export default function ProductsPage() {
                 <ShoppingBag size={16} className="text-success" />
               </div>
               <h2 className="font-bold text-dark dark:text-white">
-                Most Ordered via WhatsApp
+                Most Ordered
               </h2>
             </div>
             {mostOrdered.every((p) => !p.orderCount) ? (
               <p className="text-sm text-dark-400 text-center py-4">
-                No orders tracked yet — orders are tracked when customers tap
-                WhatsApp.
+              No orders yet — orders are counted when customers tap WhatsApp or pay online.              
               </p>
             ) : (
               <div className="space-y-3">
@@ -1408,36 +1411,8 @@ export default function ProductsPage() {
           </div>
 
           {/* Low stock alert */}
-          {products.filter(
-            (p) => p.stockCount !== null && p.stockCount <= 3 && p.isActive,
-          ).length > 0 && (
-            <div className="card border border-danger/20 bg-danger-light/10">
-              <div className="flex items-center gap-2 mb-3">
-                <span className="text-lg">⚠️</span>
-                <h2 className="font-bold text-danger">Low Stock Alert</h2>
-              </div>
-              <div className="space-y-2">
-                {products
-                  .filter(
-                    (p) =>
-                      p.stockCount !== null && p.stockCount <= 3 && p.isActive,
-                  )
-                  .map((p) => (
-                    <div
-                      key={p._id}
-                      className="flex items-center justify-between"
-                    >
-                      <p className="text-sm text-dark dark:text-white truncate flex-1">
-                        {p.name}
-                      </p>
-                      <span className="text-xs font-bold text-danger bg-danger-light px-2 py-0.5 rounded-full ml-2 flex-shrink-0">
-                        {p.stockCount} left
-                      </span>
-                    </div>
-                  ))}
-              </div>
-            </div>
-          )}
+          <LowStockCard products={products} />
+
 
           {/* Catalogue summary */}
           <div className="card">
@@ -1711,11 +1686,31 @@ export default function ProductsPage() {
                     <label className="label">{config.stockLabel}</label>
                     <input
                       type="number"
+                      min="0"
+                      step="1"
+                      inputMode="numeric"
                       value={form.stockCount}
                       onChange={(e) =>
-                        setForm((f) => ({ ...f, stockCount: e.target.value }))
+                        setForm((f) => ({ ...f, stockCount: e.target.value.replace(/\D/g, "") }))
                       }
                       placeholder="Empty = unlimited"
+                      className="input"
+                    />
+                  </div>
+                )}
+                {config.stockLabel && form.stockCount !== "" && (
+                  <div>
+                    <label className="label">Low-stock alert at</label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      inputMode="numeric"
+                      value={form.lowStockAlert}
+                      onChange={(e) =>
+                        setForm((f) => ({ ...f, lowStockAlert: e.target.value.replace(/\D/g, "") }))
+                      }
+                      placeholder="Store default"
                       className="input"
                     />
                   </div>

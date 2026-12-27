@@ -27,6 +27,7 @@ const checkoutSettingsSchema = new mongoose.Schema(
       },
     ],
     freeDeliveryAbove: { type: Number, default: null }, // null = off
+    remindUnpaid: { type: Boolean, default: true }, // WhatsApp nudge for unpaid checkouts
 
     // Paystack payout (split payments)
     payout: {

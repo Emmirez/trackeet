@@ -286,7 +286,8 @@ export const changelogAPI = {
 };
 
 export const trackingAPI = {
-  track: (invoiceNumber) => api.get(`/track/${invoiceNumber}`),
+  track: (number, store) =>
+    api.get(`/track/${encodeURIComponent(number)}`, { params: store ? { store } : {} }),
 };
 
 export const subscriberAPI = {
@@ -305,6 +306,7 @@ export const checkoutAPI = {
   getOptions: (storeName) => api.get(`/checkout/store/${storeName}/options`),
   initialize: (storeName, d) => api.post(`/checkout/store/${storeName}/initialize`, d),
   verify: (reference) => api.get(`/checkout/verify/${reference}`),
+  resume: (reference) => api.post(`/checkout/resume/${reference}`),
   getSettings: () => api.get("/checkout/settings"),
   updateSettings: (d) => api.put("/checkout/settings", d),
   getBanks: () => api.get("/checkout/banks"),
@@ -320,4 +322,14 @@ export const domainAPI = {
   connect: (domain) => api.post("/domains", { domain }),
   verify: () => api.post("/domains/verify"),
   remove: () => api.delete("/domains"),
+};
+
+export const marketingAPI = {
+  getPixel: () => api.get("/marketing/pixel"),
+  updatePixel: (d) => api.put("/marketing/pixel", d),
+};
+
+export const stockAlertAPI = {
+  getSettings: () => api.get("/stock-alerts/settings"),
+  updateSettings: (d) => api.put("/stock-alerts/settings", d),
 };

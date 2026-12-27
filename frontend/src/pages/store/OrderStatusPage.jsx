@@ -5,11 +5,29 @@ import { CheckCircle2, Clock, XCircle, MapPin, Truck } from "lucide-react";
 import { checkoutAPI } from "../../services/api.js";
 import { fmtN } from "../../utils/checkoutFees.js";
 import { optimizeImg } from "../../utils/image.js";
+import OrderProgress from "./components/OrderProgress.jsx";
+import toast from "react-hot-toast";
+import { initMetaPixel, trackPixel } from "../../utils/metaPixel.js";
 
 // Paystack sends the customer here after paying: /store/:storeName/order/:reference
 export default function OrderStatusPage() {
   const { storeName, reference } = useParams();
   const [tries, setTries] = useState(0);
+  const [resuming, setResuming] = useState(false);
+  // Paystack adds ?trxref=... when it sends the customer back
+  const fromPaystack = new URLSearchParams(window.location.search).has("trxref");
+
+  const resumePayment = async () => {
+    setResuming(true);
+    try {
+      const { data: r } = await checkoutAPI.resume(reference);
+      if (r.paid) return window.location.reload();
+      window.location.href = r.authorizationUrl;
+    } catch (e) {
+      toast.error(e.response?.data?.message || "Couldn't start payment. Please try again.");
+      setResuming(false);
+    }
+  };
 
   useEffect(() => {
     document.documentElement.classList.remove("dark");
@@ -19,15 +37,31 @@ export default function OrderStatusPage() {
     queryKey: ["order-status", reference, tries],
     queryFn: () => checkoutAPI.verify(reference).then((r) => r.data),
     retry: 1,
+    refetchInterval: (q) =>
+      q.state.data?.paid && !["delivered", "cancelled"].includes(q.state.data?.order?.status) ? 60000 : false,
   });
 
   // Payment can take a few seconds to confirm — check again a few times
   useEffect(() => {
-    if (data && !data.paid && tries < 5) {
+    if (data && !data.paid && !data.expired && fromPaystack && tries < 5) {
       const t = setTimeout(() => setTries((n) => n + 1), 3000);
       return () => clearTimeout(t);
     }
   }, [data, tries]);
+
+  // Report the purchase to the store's Meta Pixel (once per order)
+  useEffect(() => {
+    if (!data?.paid || !data.store?.metaPixelId) return;
+    const key = `pixel_purchase_${data.order.orderNumber}`;
+    if (localStorage.getItem(key)) return;
+    initMetaPixel(data.store.metaPixelId);
+    const sent = trackPixel("Purchase", {
+      value: data.order.grandTotal,
+      num_items: data.order.items.reduce((s, i) => s + i.quantity, 0),
+      content_type: "product",
+    });
+    if (sent) localStorage.setItem(key, "1");
+  }, [data]);
 
   // Empty the cart once the order is paid
   useEffect(() => {
@@ -40,7 +74,7 @@ export default function OrderStatusPage() {
   }, [data, storeName, reference]);
 
   const order = data?.order;
-  const stillChecking = data && !data.paid && tries < 5;
+  const stillChecking = data && !data.paid && !data.expired && fromPaystack && tries < 5;
 
   return (
     <div className="min-h-screen bg-gray-50 flex items-start sm:items-center justify-center p-4 font-poppins">
@@ -70,7 +104,13 @@ export default function OrderStatusPage() {
                 <Clock size={60} className="text-amber-500 mx-auto mb-3" />
               )}
               <h1 className="text-xl font-black text-gray-800">
-                {data.paid ? "Payment successful!" : "Payment not confirmed yet"}
+                {!data.paid
+                  ? data.expired
+                    ? "Order expired"
+                    : "Payment not confirmed yet"
+                  : order.status === "confirmed"
+                    ? "Payment successful!"
+                    : "Your order"}
               </h1>
               <p className="text-sm text-gray-500 mt-1">
                 {data.paid
@@ -79,6 +119,25 @@ export default function OrderStatusPage() {
               </p>
               <p className="text-xs font-bold text-purple-600 mt-2">Order {order.orderNumber}</p>
             </div>
+
+            {data.paid && <OrderProgress order={order} />}
+
+            {!data.paid && !data.expired && (
+              <button
+                onClick={resumePayment}
+                disabled={resuming}
+                className="w-full bg-green-600 hover:bg-green-700 disabled:opacity-60 text-white py-4 rounded-2xl font-bold text-base transition-colors shadow-lg"
+              >
+                {resuming ? "Opening Paystack..." : `Complete payment — ${fmtN(order.grandTotal)}`}
+              </button>
+            )}
+
+            {!data.paid && data.expired && (
+              <div className="bg-red-50 rounded-2xl p-4 text-center">
+                <p className="text-sm font-bold text-red-700">This order has expired</p>
+                <p className="text-xs text-red-600 mt-1">It wasn't paid within 48 hours. Please place a new order.</p>
+              </div>
+            )}
 
             <div className="space-y-2">
               {order.items.map((i, idx) => (

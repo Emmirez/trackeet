@@ -5,6 +5,8 @@ import User from "../models/User.js";
 import StoreCoupon from "../models/StoreCoupon.js";
 import WhatsAppSettings from "../models/WhatsAppSettings.js";
 import { createNotification } from "../utils/createNotification.js";
+import { activeDomainFor } from "../controllers/domainController.js";
+import { checkLowStock } from "./stockAlertService.js";
 
 export const PLATFORM_FEE_RATE = 0.01; // Free plan: 1% per sale
 export const PAID_PLAN_FEE_RATE = 0.005; // Starter, Business, Enterprise: 0.5%
@@ -21,6 +23,16 @@ paystack.interceptors.request.use((config) => {
 });
 
 export const fmtN = (n) => "₦" + Math.round(n || 0).toLocaleString("en-NG");
+
+// Link where the customer can follow their order (store's own domain if it has one)
+export const orderTrackUrl = async (order) => {
+  if (!order?.paystackRef) return "";
+  const domain = await activeDomainFor(order.user);
+  if (domain) return `https://${domain}/order/${order.paystackRef}`;
+  const owner = await User.findById(order.user).select("storeName");
+  const site = (process.env.FRONTEND_URL || "https://gettrackeet.com").split(",")[0].trim().replace(/\/$/, "");
+  return owner?.storeName ? `${site}/store/${owner.storeName}/order/${order.paystackRef}` : "";
+};
 
 export const normalizePhone = (phone = "") => {
   const d = String(phone).replace(/\D/g, "");
@@ -191,12 +203,17 @@ export const notifyCustomerStatus = async (order, status) => {
     const s = await CheckoutSettings.findOne({ user: order.user }).select("pickupAddress");
     addr = s?.pickupAddress || "";
   }
-  await sendWhatsApp(order.user, order.customerPhone, fn(order, biz, addr));
+  const link = await orderTrackUrl(order);
+  await sendWhatsApp(
+    order.user,
+    order.customerPhone,
+    fn(order, biz, addr) + (link && status !== "cancelled" ? `\n\n📍 Track your order: ${link}` : ""),
+  );
 };
 
 //  Mark a store order as paid (safe to call many times — runs once)
 export const markOrderPaid = async (reference) => {
-  const existing = await Order.findOne({ paystackRef: reference });
+  const existing = await Order.findOne({ $or: [{ paystackRef: reference }, { paystackRefs: reference }] });
   if (!existing) return null;
   if (existing.paymentStatus === "paid") return existing;
 
@@ -217,6 +234,7 @@ export const markOrderPaid = async (reference) => {
         status: "confirmed",
         paymentDate: new Date(),
       },
+      $push: { statusHistory: { status: "confirmed", at: new Date() } },
     },
     { new: true },
   );
@@ -235,6 +253,8 @@ export const markOrderPaid = async (reference) => {
     { _id: { $in: order.items.map((i) => i.product).filter(Boolean) }, stockCount: { $ne: null, $lte: 0 } },
     { $set: { stockCount: 0, inStock: false } },
   );
+
+  checkLowStock(order.items.map((i) => i.product)).catch((e) => console.error("Low-stock check failed:", e.message));
 
   if (order.couponCode) {
     await StoreCoupon.updateOne({ user: order.user, code: order.couponCode }, { $inc: { usedCount: 1 } });
@@ -272,6 +292,7 @@ export const markOrderPaid = async (reference) => {
     );
   }
 
+  const trackLink = await orderTrackUrl(order);
   // Receipt to customer
   await sendWhatsApp(
     order.user,
@@ -279,7 +300,9 @@ export const markOrderPaid = async (reference) => {
     `✅ *Payment received — thank you!*\n\nOrder: *${order.orderNumber}*\n${itemsText(order)}\n` +
       (order.discount ? `Discount: -${fmtN(order.discount)}\n` : "") +
       `Delivery: ${fmtN(order.deliveryFee)}\nPayment fee: ${fmtN(order.processingFee)}\n` +
-      `*Total paid: ${fmtN(order.grandTotal)}*\n\n${deliveryLine}\n\nWe'll keep you updated here. _${biz}_`,
+      `*Total paid: ${fmtN(order.grandTotal)}*\n\n${deliveryLine}\n\n` +
+        (trackLink ? `📍 Track your order: ${trackLink}\n\n` : "") +
+        `We'll keep you updated here. _${biz}_`,
   );
 
   return order;

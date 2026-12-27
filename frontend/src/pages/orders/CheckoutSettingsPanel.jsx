@@ -70,6 +70,7 @@ export default function CheckoutSettingsPanel() {
         deliverOtherStates: s.deliverOtherStates,
         stateFees: s.stateFees || [],
         freeDeliveryAbove: s.freeDeliveryAbove ?? "",
+        remindUnpaid: s.remindUnpaid !== false,
       });
     }
   }, [data, form]);
@@ -358,6 +359,20 @@ export default function CheckoutSettingsPanel() {
             />
           </>
         )}
+      </div>
+
+      {/* Unpaid checkout reminder */}
+      <div className="card">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h2 className="font-bold text-dark dark:text-white">🔔 Remind unpaid customers</h2>
+            <p className="text-xs text-dark-400 mt-0.5">
+              If a customer starts checkout but doesn't pay, send them one WhatsApp reminder with a payment link
+              after 1 hour.
+            </p>
+          </div>
+          <Toggle checked={form.remindUnpaid} onChange={set("remindUnpaid")} />
+        </div>
       </div>
 
       <button onClick={() => saveSettings()} disabled={saving} className="btn btn-primary w-full">

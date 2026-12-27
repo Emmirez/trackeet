@@ -14,6 +14,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { saleAPI, customerAPI } from "../../services/api.js";
+import ProductPickerModal from "./ProductPickerModal.jsx";
 import { fmt } from "../../utils/helpers.js";
 import toast from "react-hot-toast";
 import dayjs from "dayjs";
@@ -62,6 +63,7 @@ export default function SalesPage() {
   const [showCustPicker, setShowCustPicker] = useState(false);
   const [custSearch, setCustSearch] = useState("");
   const [items, setItems] = useState([{ name: "", quantity: 1, unitPrice: 0 }]);
+  const [pickerFor, setPickerFor] = useState(null); // index of the item picking a product
   const [discountPercent, setDiscountPercent] = useState(0);
   const [notes, setNotes] = useState("");
   const [paymentStatus, setPaymentStatus] = useState("full");
@@ -170,6 +172,27 @@ export default function SalesPage() {
     const a = [...items];
     a[i][k] = v;
     setItems(a);
+  };
+  // Typing a new name unlinks the product (it becomes a free-text item)
+  const setItemName = (i, v) => {
+    const a = [...items];
+    a[i] = { ...a[i], name: v, product: null, stockLeft: null };
+    setItems(a);
+  };
+  const pickProduct = (p) => {
+    const a = [...items];
+    a[pickerFor] = {
+      ...a[pickerFor],
+      name: p.name,
+      unitPrice: p.price,
+      product: p._id,
+      stockLeft: p.stockCount ?? null,
+    };
+    setItems(a);
+    setPickerFor(null);
+    if (p.stockCount !== null && p.stockCount !== undefined && p.stockCount <= 0) {
+      toast("This product shows 0 in stock", { icon: "⚠️" });
+    }
   };
 
   const handleCreate = () => {
@@ -704,12 +727,17 @@ export default function SalesPage() {
                       <div className="flex gap-2">
                         <input
                           value={item.name}
-                          onChange={(e) =>
-                            updateItem(i, "name", e.target.value)
-                          }
+                          onChange={(e) => setItemName(i, e.target.value)}
                           placeholder="Item name *"
                           className="input flex-1 py-2"
                         />
+                        <button
+                          type="button"
+                          onClick={() => setPickerFor(i)}
+                          className="px-3 rounded-lg border border-dark-200 dark:border-gray-700 text-xs font-semibold text-primary hover:bg-primary-light flex-shrink-0"
+                        >
+                          📦 Products
+                        </button>
                         {items.length > 1 && (
                           <button
                             onClick={() => removeItem(i)}
@@ -719,6 +747,15 @@ export default function SalesPage() {
                           </button>
                         )}
                       </div>
+                      {item.product && (
+                        <p className="text-[11px] text-success font-semibold">
+                          📦 Linked to product
+                          {item.stockLeft !== null && item.stockLeft !== undefined
+                            ? ` · ${item.stockLeft} in stock`
+                            : ""}{" "}
+                          — stock updates when you save
+                        </p>
+                      )}
                       <div className="grid grid-cols-3 gap-2">
                         <div>
                           <label className="label text-[10px]">Qty</label>
@@ -757,6 +794,9 @@ export default function SalesPage() {
                     </div>
                   ))}
                 </div>
+                {pickerFor !== null && (
+                  <ProductPickerModal onPick={pickProduct} onClose={() => setPickerFor(null)} />
+                )}
                 <div className="mt-3 space-y-1.5 text-sm border-t border-dark-100 dark:border-gray-700 pt-3">
                   <div className="flex justify-between">
                     <span className="text-dark-400">Subtotal</span>

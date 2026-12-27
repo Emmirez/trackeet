@@ -6,6 +6,7 @@ import { sendWhatsAppMessage } from "./whatsappService.js";
 import dayjs from "dayjs";
 import { processRecurringInvoices } from "../controllers/recurringController.js";
 import Subscription from "../models/Subscription.js";
+import { startCheckoutReminders } from "./checkoutReminderService.js";
 
 
 const markOverdue = async () => {
@@ -296,5 +297,6 @@ export const initCrons = () => {
     }
   });
 
+  startCheckoutReminders();
   console.log("✅ Cron jobs started");
 };

@@ -5,6 +5,8 @@ import WhatsAppSettings from "../models/WhatsAppSettings.js";
 import User from "../models/User.js";
 import dayjs from "dayjs";
 import { logActivity } from "../utils/activityLogger.js";
+import mongoose from "mongoose";
+import { adjustStock } from "../services/stockAlertService.js";
 
 const PLAN_LIMITS = {
   free: { sales: 10 },
@@ -189,7 +191,12 @@ export const createSale = asyncHandler(async (req, res) => {
     saleNumber,
     customerName: customerName || "Walk-in Customer",
     customer: customer || null,
-    items,
+    items: items.map((i) => ({
+      name: i.name,
+      quantity: i.quantity,
+      unitPrice: i.unitPrice,
+      product: i.product && mongoose.isValidObjectId(i.product) ? i.product : null,
+    })),
     discountPercent: discountPercent || 0,
     notes,
     amountPaid: amountPaid || 0,
@@ -197,6 +204,8 @@ export const createSale = asyncHandler(async (req, res) => {
     paymentDate: paymentDate || null,
     status: status || "pending",
   });
+
+  adjustStock(req.user._id, sale.items, -1).catch((e) => console.error("Sale stock update failed:", e.message));
 
   await logActivity({
     userId: req.user._id,
@@ -271,6 +280,10 @@ export const updateSale = asyncHandler(async (req, res) => {
       },
       { new: true, runValidators: false },
     ).populate("customer", "name phone email");
+
+    if (sale.status !== "refunded") {
+      adjustStock(req.user._id, sale.items, 1).catch((e) => console.error("Refund stock update failed:", e.message));
+    }
 
     await logActivity({
       userId: req.user._id,
@@ -369,6 +382,9 @@ export const deleteSale = asyncHandler(async (req, res) => {
     user: req.user._id,
   });
   if (!sale) throw new AppError("Sale not found", 404);
+  if (sale.status !== "refunded") {
+    adjustStock(req.user._id, sale.items, 1).catch((e) => console.error("Delete stock update failed:", e.message));
+  }
   res.json({ success: true, message: "Sale deleted" });
 });
 

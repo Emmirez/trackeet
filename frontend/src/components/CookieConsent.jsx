@@ -35,6 +35,7 @@ export default function CookieConsent() {
   const handleAccept = () => {
     localStorage.setItem("cookieConsent", "accepted");
     enableAnalytics();
+    window.dispatchEvent(new Event("cookie-consent-accepted"));
     setShow(false);
   };
 

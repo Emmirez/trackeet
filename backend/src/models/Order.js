@@ -89,6 +89,10 @@ const orderSchema = new mongoose.Schema(
     notes: { type: String },
     whatsappSent: { type: Boolean, default: false },
     cancelReason: { type: String },
+    paystackRefs: [{ type: String }], // earlier payment references for this order (from "Complete payment")
+    reminderSentAt: { type: Date, default: null }, // unpaid checkout reminder sent
+    abandonedAt: { type: Date, default: null }, // expired: not paid within 48 hours
+    statusHistory: [{ _id: false, status: String, at: { type: Date, default: Date.now } }], // for the buyer's tracker
   },
   { timestamps: true },
 );

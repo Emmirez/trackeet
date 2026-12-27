@@ -63,6 +63,7 @@ export const updateCheckoutSettings = asyncHandler(async (req, res) => {
   if (b.sameStateFee !== undefined) s.sameStateFee = money(b.sameStateFee);
   if (b.otherStatesFee !== undefined) s.otherStatesFee = money(b.otherStatesFee);
   if (b.deliverOtherStates !== undefined) s.deliverOtherStates = !!b.deliverOtherStates;
+  if (b.remindUnpaid !== undefined) s.remindUnpaid = !!b.remindUnpaid;
   if (b.freeDeliveryAbove !== undefined) {
     s.freeDeliveryAbove = b.freeDeliveryAbove ? money(b.freeDeliveryAbove) : null;
   }
@@ -312,18 +313,24 @@ export const initializeCheckout = asyncHandler(async (req, res) => {
 
 //  PUBLIC: confirm payment (called by the order page after Paystack)
 export const verifyCheckout = asyncHandler(async (req, res) => {
-  let order = await Order.findOne({ paystackRef: req.params.reference });
+  let order = await Order.findOne({
+    $or: [{ paystackRef: req.params.reference }, { paystackRefs: req.params.reference }],
+  });
   if (!order) throw new AppError("Order not found", 404);
   try {
     order = (await markOrderPaid(req.params.reference)) || order;
+    if (order.paymentStatus !== "paid" && order.paystackRef !== req.params.reference) {
+      order = (await markOrderPaid(order.paystackRef)) || order;
+    }
   } catch (e) {
     console.error("Verify error:", e.response?.data || e.message);
   }
-  const owner = await User.findById(order.user).select("businessName storeName phone");
+  const owner = await User.findById(order.user).select("businessName storeName phone plan metaPixelId");
 
   res.json({
     success: true,
     paid: order.paymentStatus === "paid",
+    expired: order.paymentStatus !== "paid" && (!!order.abandonedAt || order.status === "cancelled"),
     order: {
       orderNumber: order.orderNumber,
       status: order.status,
@@ -343,9 +350,78 @@ export const verifyCheckout = asyncHandler(async (req, res) => {
       processingFee: order.processingFee,
       grandTotal: order.grandTotal,
       customerName: order.customerName,
+      paymentDate: order.paymentDate,
+      shippedAt: order.shippedAt,
+      deliveredAt: order.deliveredAt,
+      statusHistory: order.statusHistory || [],
     },
-    store: { name: owner?.businessName, storeName: owner?.storeName },
+    store: {
+      name: owner?.businessName,
+      storeName: owner?.storeName,
+      metaPixelId: owner?.plan && owner.plan !== "free" ? owner.metaPixelId || "" : "",
+    },
   });
+});
+
+//  PUBLIC: start a fresh Paystack payment for an unpaid order (from the reminder link)
+export const resumeCheckout = asyncHandler(async (req, res) => {
+  const ref = req.params.reference;
+  const order = await Order.findOne({ $or: [{ paystackRef: ref }, { paystackRefs: ref }] });
+  if (!order) throw new AppError("Order not found", 404);
+  if (order.paymentStatus === "paid") return res.json({ success: true, paid: true });
+  if (order.abandonedAt || order.status !== "pending") {
+    throw new AppError("This order has expired. Please order again from the store.", 400);
+  }
+
+  // Paid on the old link but not confirmed yet?
+  const fresh = await markOrderPaid(order.paystackRef).catch(() => null);
+  if (fresh?.paymentStatus === "paid") return res.json({ success: true, paid: true });
+
+  const owner = await User.findOne({ _id: order.user, storeActive: true }).select("storeName businessName");
+  if (!owner) throw new AppError("This store is not available", 404);
+  const s = await CheckoutSettings.findOne({ user: order.user });
+  if (!isReady(s)) throw new AppError("This store doesn't accept online payment right now", 400);
+
+  // Make sure everything is still available (price stays what the customer saw)
+  for (const item of order.items) {
+    const p = item.product ? await Product.findById(item.product).select("isActive inStock stockCount name") : null;
+    if (!p || !p.isActive || !p.inStock) throw new AppError(`${item.name} is no longer available`, 400);
+    if (p.stockCount !== null && p.stockCount !== undefined && item.quantity > p.stockCount) {
+      throw new AppError(`Only ${p.stockCount} ${item.name} left in stock`, 400);
+    }
+  }
+
+  const newRef = `TRKO-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+  const storeDomain = await activeDomainFor(order.user);
+  const site = storeDomain
+    ? `https://${storeDomain}`
+    : (process.env.FRONTEND_URL || "https://gettrackeet.com").split(",")[0].trim().replace(/\/$/, "");
+
+  let tx;
+  try {
+    tx = await initializeTransaction({
+      email: order.customerEmail,
+      amount: order.grandTotal * 100,
+      reference: newRef,
+      currency: "NGN",
+      subaccount: s.payout.subaccountCode,
+      transaction_charge: ((order.platformFee || 0) + (order.processingFee || 0)) * 100,
+      bearer: "account",
+      callback_url: storeDomain ? `${site}/order/${newRef}` : `${site}/store/${owner.storeName}/order/${newRef}`,
+      metadata: { type: "store_order", orderId: String(order._id), storeName: owner.storeName },
+    });
+  } catch (e) {
+    console.error("Paystack resume error:", e.response?.data || e.message);
+    throw new AppError("Couldn't start payment. Please try again.", 502);
+  }
+
+  // Keep the old reference too, so a late payment on it is still matched
+  await Order.updateOne(
+    { _id: order._id },
+    { $set: { paystackRef: newRef }, $addToSet: { paystackRefs: order.paystackRef } },
+  );
+
+  res.json({ success: true, authorizationUrl: tx.authorization_url, reference: newRef });
 });
 
 //  OWNER: orders
@@ -384,6 +460,7 @@ export const updateStoreOrderStatus = asyncHandler(async (req, res) => {
   }
 
   order.status = status;
+  order.statusHistory.push({ status, at: new Date() });
   if (status === "shipped") order.shippedAt = new Date();
   if (status === "delivered") order.deliveredAt = new Date();
   await order.save();

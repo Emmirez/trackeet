@@ -51,6 +51,7 @@ export const createProduct = asyncHandler(async (req, res) => {
     category,
     inStock,
     stockCount,
+    lowStockAlert,
     isFeatured,
     isTrending,
     isBestSeller,
@@ -85,7 +86,8 @@ export const createProduct = asyncHandler(async (req, res) => {
     comparePrice: comparePrice ? parseFloat(comparePrice) : null,
     category,
     inStock: inStock !== undefined ? inStock : true,
-    stockCount: stockCount || null,
+    stockCount: stockCount === "" || stockCount == null ? null : Number(stockCount),
+    lowStockAlert: lowStockAlert === "" || lowStockAlert == null ? null : Number(lowStockAlert),
     isFeatured: isFeatured || false,
     isTrending: isTrending || false,
     isBestSeller: isBestSeller || false,
@@ -124,6 +126,7 @@ export const updateProduct = asyncHandler(async (req, res) => {
     "category",
     "inStock",
     "stockCount",
+    "lowStockAlert",
     "isFeatured",
     "isTrending",
     "isBestSeller",
@@ -137,6 +140,9 @@ export const updateProduct = asyncHandler(async (req, res) => {
   allowed.forEach((f) => {
     if (req.body[f] !== undefined) product[f] = req.body[f];
   });
+  // Restocked above the alert level → allow a new low-stock alert later
+  const alertLevel = product.lowStockAlert ?? req.user.lowStockThreshold ?? 3;
+  if (product.stockCount === null || product.stockCount > alertLevel) product.lowStockNotifiedAt = null;
   await product.save();
 
   await logActivity({
@@ -219,7 +225,7 @@ export const getStorefront = asyncHandler(async (req, res) => {
   const { storeName } = req.params;
 
   const owner = await User.findOne({ storeName, storeActive: true }).select(
-    "firstName lastName businessName businessLogo businessAddress phone businessCategory storeName storeTheme storePrimaryColor storeFont storeBannerImage businessHours subscriptionPlan socialLinks  alwaysOpen  aboutUs termsAndConditions refundPolicy contactEmail contactPhones",
+    "firstName lastName businessName businessLogo businessAddress phone businessCategory storeName storeTheme storePrimaryColor storeFont storeBannerImage businessHours subscriptionPlan socialLinks  alwaysOpen  aboutUs termsAndConditions refundPolicy contactEmail contactPhones plan metaPixelId",
   );
   if (!owner) throw new AppError("Store not found", 404);
 
@@ -285,6 +291,7 @@ export const getStorefront = asyncHandler(async (req, res) => {
       refundPolicy: owner.refundPolicy,
       contactEmail: owner.contactEmail,
       contactPhones: owner.contactPhones,
+      metaPixelId: owner.plan && owner.plan !== "free" ? owner.metaPixelId || "" : "",
       stats: {
         orders: orderCount,
         rating: avgRating,

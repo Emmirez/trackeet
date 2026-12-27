@@ -15,6 +15,8 @@ const productSchema = new mongoose.Schema(
     images: [{ type: String }], // Cloudinary URLs
     inStock: { type: Boolean, default: true },
     stockCount: { type: Number, default: null }, // null = unlimited
+    lowStockAlert: { type: Number, default: null }, // null = use the store default
+    lowStockNotifiedAt: { type: Date, default: null }, // set once an alert is sent; cleared on restock
 
     // Status flags
     isActive: { type: Boolean, default: true },

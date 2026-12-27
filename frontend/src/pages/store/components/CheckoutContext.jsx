@@ -2,6 +2,7 @@ import { createContext, useContext, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { checkoutAPI } from "../../../services/api.js";
 import CheckoutModal from "./CheckoutModal.jsx";
+import { trackPixel } from "../../../utils/metaPixel.js";
 import { CreditCard, Landmark, Smartphone, Lock, Truck, ShieldCheck } from "lucide-react";
 
 const TICKER = [
@@ -65,6 +66,11 @@ export function CheckoutProvider({ storeName, store, children }) {
 
   const openCheckout = (items, extra = {}) => {
     if (!enabled || !items?.length) return;
+    trackPixel("InitiateCheckout", {
+      content_ids: items.map((i) => i.productId),
+      num_items: items.reduce((s, i) => s + i.quantity, 0),
+      value: items.reduce((s, i) => s + i.price * i.quantity, 0),
+    });
     setSession({ items, ...extra });
   };
 

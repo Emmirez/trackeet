@@ -68,6 +68,8 @@ const userSchema = new mongoose.Schema(
     },
     storeName: { type: String, unique: true, sparse: true }, // for gettrackeet.com/store/storeName
     storeActive: { type: Boolean, default: true },
+    metaPixelId: { type: String, default: "" }, // Meta (Facebook/Instagram) Pixel for the store
+    lowStockThreshold: { type: Number, default: 3 }, // store-wide low-stock alert level
     storeTheme: { type: String, default: "default" },
     // Store branding
     storePrimaryColor: { type: String, default: null },
