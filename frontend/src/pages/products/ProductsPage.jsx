@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { optimizeImg } from "../../utils/image.js";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -26,6 +26,7 @@ import useAuthStore from "../../store/authStore.js";
 import toast from "react-hot-toast";
 import imageCompression from "browser-image-compression";
 import StoreQRModal from "../../components/StoreQRModal.jsx";
+import useStoreUrl from "../../hooks/useStoreUrl.js";
 import LowStockCard from "./LowStockCard.jsx";
 import VariantEditor from "../../components/VariantEditor.jsx";
 
@@ -735,6 +736,11 @@ export default function ProductsPage() {
 
   const [activeTab, setActiveTab] = useState("products");
 
+  // Show products 20 at a time ("Load more"); start again when search or filters change
+  const PAGE_SIZE = 20;
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  useEffect(() => setVisibleCount(PAGE_SIZE), [search, filterCat, filterStatus]);
+
   const { data, isLoading } = useQuery({
     queryKey: ["products", search, filterCat, filterStatus],
     queryFn: () =>
@@ -922,7 +928,7 @@ export default function ProductsPage() {
   const isNearLimit =
     productLimit !== Infinity && products.length >= productLimit - 2;
   const isOverLimit = user?.plan === "free" && products.length > productLimit;
-  const storeUrl = `${window.location.origin}/store/${storeName}`;
+  const storeUrl = useStoreUrl(storeName);
 
   const mostViewed = [...products]
     .sort((a, b) => (b.views || 0) - (a.views || 0))
@@ -1132,8 +1138,9 @@ export default function ProductsPage() {
               </button>
             </div>
           ) : (
+            <>
             <div className="grid grid-cols-2 gap-3">
-              {products.map((p) => (
+              {products.slice(0, visibleCount).map((p) => (
                 <div key={p._id} className="card p-0 overflow-hidden group">
                   <div className="relative aspect-square bg-gray-50 dark:bg-gray-800">
                     {p.images?.length > 0 ? (
@@ -1254,6 +1261,21 @@ export default function ProductsPage() {
                 </div>
               ))}
             </div>
+
+            {products.length > visibleCount && (
+              <div className="flex flex-col items-center gap-1 pt-2">
+                <button
+                  onClick={() => setVisibleCount((n) => n + PAGE_SIZE)}
+                  className="btn btn-ghost border border-dark-200 dark:border-gray-700 btn-sm px-6 rounded-full"
+                >
+                  Load more
+                </button>
+                <p className="text-xs text-dark-400">
+                  Showing {visibleCount} of {products.length}
+                </p>
+              </div>
+            )}
+            </>
           )}
         </div>
       )}

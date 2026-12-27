@@ -1,10 +1,11 @@
 import { useRef } from "react";
 import { X, Download, Share2, ExternalLink } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
+import useStoreUrl from "../hooks/useStoreUrl.js";
 
 export default function StoreQRModal({ storeName, businessName, onClose }) {
   const qrRef = useRef(null);
-  const storeUrl = `${window.location.origin}/store/${storeName}`;
+  const storeUrl = useStoreUrl(storeName);
 
   const downloadQR = () => {
     const svg = qrRef.current?.querySelector("svg");
