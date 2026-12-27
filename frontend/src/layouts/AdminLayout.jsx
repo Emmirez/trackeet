@@ -1,5 +1,6 @@
 import { Outlet, NavLink, useNavigate, useLocation } from "react-router-dom";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, Suspense } from "react";
+import PageLoader from "../components/PageLoader.jsx";
 import { useQuery } from "@tanstack/react-query";
 import {
   LayoutDashboard,
@@ -300,7 +301,9 @@ export default function AdminLayout() {
         </header>
 
         <main className="px-4 py-4 pb-24 lg:px-8 lg:py-6 lg:pb-6">
-          <Outlet />
+          <Suspense fallback={<PageLoader />}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
 

@@ -1,5 +1,6 @@
 import { Outlet, NavLink, useNavigate, useLocation } from "react-router-dom";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, Suspense } from "react";
+import PageLoader from "../components/PageLoader.jsx";
 import {
   LayoutDashboard,
   FileText,
@@ -605,7 +606,9 @@ export default function DashboardLayout() {
 
         {/* Page content */}
         <main className="px-4 py-4 pb-24 lg:px-8 lg:py-6 lg:pb-6">
-          <Outlet />
+          <Suspense fallback={<PageLoader />}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
 
