@@ -26,6 +26,7 @@ const subscriptionSchema = new mongoose.Schema(
     paymentVerified: { type: Boolean, default: false },
     changeType: { type: String }, // new | upgrade | downgrade | renew
     credit: { type: Number, default: 0 }, // credit for unused days of the previous plan
+    freeMonthsUsed: { type: Number, default: 0 },
     replacedAt: { type: Date }, // when an upgrade replaced this plan
   },
   { timestamps: true },

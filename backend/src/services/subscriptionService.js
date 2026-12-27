@@ -1,5 +1,6 @@
 import Subscription from "../models/Subscription.js";
 import User from "../models/User.js";
+import Referral from "../models/Referral.js";
 
 // Plan changes: upgrades start now with credit for unused days,
 // downgrades and renewals start when the current plan ends.
@@ -81,11 +82,64 @@ export const activateSubscription = async (sub) => {
   if (!claimed) return false;
 
   try {
-    return await startClaimed(claimed);
+    await startClaimed(claimed);
   } catch (e) {
     await Subscription.updateOne({ _id: claimed._id, status: "activating" }, { $set: { status: "pending" } });
     throw e;
   }
+
+  // Runs once per paid subscription: use up free months, reward the referral
+  try {
+    await afterActivation(claimed);
+  } catch (e) {
+    console.error("Free months / referral reward failed:", e.message);
+  }
+  return true;
+};
+
+const afterActivation = async (sub) => {
+  const userId = idOf(sub.user);
+
+  // 1. Take off the free month that was discounted on this payment
+  if (sub.freeMonthsUsed > 0) {
+    await User.updateOne(
+      { _id: userId, freeMonthsBalance: { $gte: sub.freeMonthsUsed } },
+      { $inc: { freeMonthsBalance: -sub.freeMonthsUsed } },
+    );
+  }
+
+  // 2. Referral reward — only for a real payment (not free / fully covered)
+  if (!(sub.amount > 0)) return;
+  const user = await User.findById(userId).select("referredBy");
+  if (!user?.referredBy) return;
+
+  // Claim the referral in one step so it can never be rewarded twice
+  const referral = await Referral.findOneAndUpdate(
+    { referrer: user.referredBy, referred: userId, status: "pending" },
+    { $set: { status: "converted", convertedAt: new Date(), referredPlan: sub.plan } },
+    { new: true },
+  );
+  if (!referral) return;
+
+  // Referrer can earn at most 20 free months per calendar month
+  const startOfMonth = new Date();
+  startOfMonth.setDate(1);
+  startOfMonth.setHours(0, 0, 0, 0);
+  const earlierThisMonth = await Referral.countDocuments({
+    referrer: user.referredBy,
+    status: "converted",
+    convertedAt: { $gte: startOfMonth },
+    _id: { $ne: referral._id },
+  });
+  const referrerBonus = earlierThisMonth < 20 ? 1 : 0;
+
+  if (referrerBonus) {
+    await User.updateOne({ _id: user.referredBy }, { $inc: { freeMonthsBalance: 1 } });
+  }
+  await User.updateOne({ _id: userId }, { $inc: { freeMonthsBalance: 1 } });
+
+  referral.freeMonthsAwarded = 1 + referrerBonus;
+  await referral.save();
 };
 
 const startClaimed = async (claimed) => {

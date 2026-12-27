@@ -78,7 +78,7 @@ export const register = asyncHandler(async (req, res) => {
   // After creating user, check for referral code
   if (ref) {
     try {
-      const referrer = await User.findOne({ referralCode: ref.toUpperCase() });
+      const referrer = await User.findOne({ referralCode: String(ref).trim().toUpperCase() });
       if (referrer && referrer._id.toString() !== user._id.toString()) {
         const existingReferral = await Referral.findOne({ referred: user._id });
         if (!existingReferral) {

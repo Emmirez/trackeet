@@ -78,7 +78,7 @@ export default function ReferralPage() {
             Free month{freeMonths !== 1 ? "s" : ""} available
           </p>
           <p className="text-xs text-dark-400 mt-1">
-            Applied automatically on your next subscription payment
+            Taken off your next monthly payment automatically
           </p>
         </div>
       )}
@@ -232,8 +232,8 @@ export default function ReferralPage() {
         <ul className="space-y-1.5">
           {[
             "Both you and your referral get 1 free month when they upgrade to any paid plan",
-            "Free months stack — no limit on how many you can earn",
-            "Free months are applied automatically on your next payment",
+            "Free months stack — use one on each monthly payment until they run out",
+            "A free month is taken off your next monthly payment once it goes through",
             "Free months cannot be withdrawn as cash",
             "Fraudulent referrals (same device/IP) will be flagged and removed",
             "Maximum 20 referral bonuses earned per calendar month for referrer",

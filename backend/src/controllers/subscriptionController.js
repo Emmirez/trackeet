@@ -77,18 +77,12 @@ export const initiateSubscription = asyncHandler(async (req, res) => {
   if (quote.blocked) throw new AppError(quote.blocked, 400);
   let amount = quote.amount;
 
-  // Apply free months balance
-  const userData = await User.findById(req.user._id).select(
-    "freeMonthsBalance plan",
-  );
-  let freeMonthsUsed = 0;
-
-  if (userData.freeMonthsBalance > 0 && !annual) {
-    freeMonthsUsed = Math.min(userData.freeMonthsBalance, 1);
+  // Free months (from referrals) — only used up once the plan is activated
+  const userData = await User.findById(req.user._id).select("freeMonthsBalance");
+  const freeMonthsUsed =
+    !annual && amount >= 100 && userData?.freeMonthsBalance > 0 ? 1 : 0;
+  if (freeMonthsUsed) {
     amount = Math.max(0, amount - PLANS[planId].monthly * freeMonthsUsed);
-    await User.findByIdAndUpdate(req.user._id, {
-      $inc: { freeMonthsBalance: -freeMonthsUsed },
-    });
   }
 
   // Apply promo code if provided
@@ -121,6 +115,7 @@ export const initiateSubscription = asyncHandler(async (req, res) => {
       status: "pending",
       credit: quote.credit,
       changeType: quote.type,
+      freeMonthsUsed,
     });
     await activateSubscription(sub);
     const fresh = await Subscription.findById(sub._id);
@@ -137,6 +132,7 @@ export const initiateSubscription = asyncHandler(async (req, res) => {
       status: "pending",
       credit: quote.credit,
       changeType: quote.type,
+      freeMonthsUsed,
     });
     return res.json({
       success: true,
@@ -172,6 +168,7 @@ export const initiateSubscription = asyncHandler(async (req, res) => {
     paystackRef: response.data.data.reference,
     credit: quote.credit,
     changeType: quote.type,
+    freeMonthsUsed,
     status: "pending",
   });
 
@@ -200,47 +197,6 @@ export const verifySubscription = asyncHandler(async (req, res) => {
   sub = await Subscription.findById(sub._id);
   if (!firstTime) return res.json({ success: true, subscription: sub }); // already handled (e.g. by the webhook)
 
-  // Referral bonus
-  const upgradedUser = await User.findById(sub.user);
-  if (upgradedUser?.referredBy) {
-    const referral = await Referral.findOne({
-      referrer: upgradedUser.referredBy,
-      referred: sub.user,
-      status: "pending",
-    });
-    if (referral) {
-      // Check monthly cap — max 20 converted referrals per calendar month
-      const startOfMonth = new Date();
-      startOfMonth.setDate(1);
-      startOfMonth.setHours(0, 0, 0, 0);
-
-      const thisMonthConversions = await Referral.countDocuments({
-        referrer: upgradedUser.referredBy,
-        status: "converted",
-        convertedAt: { $gte: startOfMonth },
-      });
-
-      const referrerBonus = thisMonthConversions < 20 ? 1 : 0;
-
-      if (referrerBonus > 0) {
-        // Award 1 free month to referrer (User A)
-        await User.findByIdAndUpdate(upgradedUser.referredBy, {
-          $inc: { freeMonthsBalance: 1 },
-        });
-      }
-
-      // Award 1 free month to referred user (User B) — no cap on this
-      await User.findByIdAndUpdate(sub.user, {
-        $inc: { freeMonthsBalance: 1 },
-      });
-
-      referral.status = "converted";
-      referral.convertedAt = new Date();
-      referral.freeMonthsAwarded = 1 + referrerBonus;
-      referral.referredPlan = sub.plan;
-      await referral.save();
-    }
-  }
 
   const user = await User.findById(sub.user);
   await notifyAdmins(
@@ -282,44 +238,6 @@ export const paystackWebhook = asyncHandler(async (req, res) => {
     const sub = await Subscription.findOne({ paystackRef: reference });
     if (sub && (await activateSubscription(sub))) {
 
-      // Referral bonus logic (same as verifySubscription)
-      const upgradedUser = await User.findById(sub.user);
-      if (upgradedUser?.referredBy) {
-        const referral = await Referral.findOne({
-          referrer: upgradedUser.referredBy,
-          referred: sub.user,
-          status: "pending",
-        });
-        if (referral) {
-          const startOfMonth = new Date();
-          startOfMonth.setDate(1);
-          startOfMonth.setHours(0, 0, 0, 0);
-
-          const thisMonthConversions = await Referral.countDocuments({
-            referrer: upgradedUser.referredBy,
-            status: "converted",
-            convertedAt: { $gte: startOfMonth },
-          });
-
-          const referrerBonus = thisMonthConversions < 20 ? 1 : 0;
-
-          if (referrerBonus > 0) {
-            await User.findByIdAndUpdate(upgradedUser.referredBy, {
-              $inc: { freeMonthsBalance: 1 },
-            });
-          }
-
-          await User.findByIdAndUpdate(sub.user, {
-            $inc: { freeMonthsBalance: 1 },
-          });
-
-          referral.status = "converted";
-          referral.convertedAt = new Date();
-          referral.freeMonthsAwarded = 1 + referrerBonus;
-          referral.referredPlan = sub.plan;
-          await referral.save();
-        }
-      }
 
       const user = await User.findById(sub.user);
       await notifyAdmins(

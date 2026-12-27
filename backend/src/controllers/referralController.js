@@ -19,7 +19,7 @@ export const getReferralStats = asyncHandler(async (req, res) => {
   res.json({
     success: true,
     referralCode: user.referralCode,
-    referralLink: `${process.env.FRONTEND_URL}/register?ref=${user.referralCode}`,
+    referralLink: `${(process.env.FRONTEND_URL || "https://gettrackeet.com").split(",")[0].trim()}/register?ref=${user.referralCode}`,
     freeMonthsBalance: user.freeMonthsBalance,
     stats: { total, converted, pending },
     referrals,
