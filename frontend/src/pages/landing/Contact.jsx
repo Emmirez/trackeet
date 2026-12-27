@@ -13,6 +13,12 @@ import {
 } from "lucide-react";
 import Navbar from "./Navbar.jsx";
 import Footer from "./Footer.jsx";
+import { useQuery } from "@tanstack/react-query";
+import { helpAPI } from "../../services/api.js";
+
+// 2349160431735 → +234 916 043 1735
+const prettyPhone = (n) =>
+  /^234\d{10}$/.test(n) ? `+234 ${n.slice(3, 6)} ${n.slice(6, 9)} ${n.slice(9)}` : `+${n}`;
 
 const SUBJECTS = [
   "General Question",
@@ -87,7 +93,7 @@ const fade = {
 };
 const stagger = { show: { transition: { staggerChildren: 0.1 } } };
 
-const CONTACT_METHODS = [
+const contactMethods = (wa) => [
   {
     icon: Mail,
     color: "bg-primary-light text-primary",
@@ -100,17 +106,17 @@ const CONTACT_METHODS = [
     icon: MessageSquare,
     color: "bg-[#dcfce7] text-[#16a34a]",
     title: "WhatsApp",
-    value: "+234 916 043 1735",
+    value: prettyPhone(wa),
     sub: "Chat with us on WhatsApp",
-    href: "https://wa.me/2349160431735",
+    href: `https://wa.me/${wa}`,
   },
   {
     icon: Phone,
     color: "bg-warning-light text-warning",
     title: "Call Us",
-    value: "+234 916 043 1735",
+    value: prettyPhone(wa),
     sub: "Mon–Fri, 9am–6pm WAT",
-    href: "tel:+2349160431735",
+    href: `tel:+${wa}`,
   },
   {
     icon: MapPin,
@@ -124,6 +130,14 @@ const CONTACT_METHODS = [
 
 export default function ContactPage() {
   const [scrolled, setScrolled] = useState(false);
+
+  // Support number set in Admin → Help & Support (falls back to the old number)
+  const { data: support } = useQuery({
+    queryKey: ["help-support"],
+    queryFn: () => helpAPI.support().then((r) => r.data),
+    staleTime: 10 * 60 * 1000,
+  });
+  const CONTACT_METHODS = contactMethods(support?.whatsapp || "2349160431735");
   const [sent, setSent] = useState(false);
   const [form, setForm] = useState({
     name: "",

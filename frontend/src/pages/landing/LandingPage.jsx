@@ -11,9 +11,19 @@ import FAQSection from "./FAQSection.jsx";
 import CTASection from "./CTASection.jsx";
 import Footer from "./Footer.jsx";
 import AboutSection from "./AboutSection.jsx";
+import { useQuery } from "@tanstack/react-query";
+import { helpAPI } from "../../services/api.js";
 
 export default function LandingPage() {
   const [scrolled, setScrolled] = useState(false);
+
+  // Support WhatsApp number set in Admin → Help & Support (falls back to the old number)
+  const { data: support } = useQuery({
+    queryKey: ["help-support"],
+    queryFn: () => helpAPI.support().then((r) => r.data),
+    staleTime: 10 * 60 * 1000,
+  });
+  const supportWa = support?.whatsapp || "2349160431735";
 
   useEffect(() => {
     const handler = () => setScrolled(window.scrollY > 20);
@@ -118,7 +128,7 @@ export default function LandingPage() {
       {/* Floating WhatsApp button */}
 
       <a
-        href="https://wa.me/2349160431735?text=Hi!%20I%20have%20a%20question%20about%20Trackeet"
+        href={`https://wa.me/${supportWa}?text=Hi!%20I%20have%20a%20question%20about%20Trackeet`}
         target="_blank"
         rel="noreferrer"
         className="fixed bottom-6 right-6 z-50 flex items-center gap-2 bg-[#25D366] text-white px-4 py-3 rounded-full shadow-2xl hover:bg-[#20BA5A] transition-all hover:scale-105 group"
