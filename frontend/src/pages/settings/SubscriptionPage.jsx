@@ -63,6 +63,7 @@ const PLANS = [
       "WhatsApp campaigns",
       "Advanced reports",
       "3 team members",
+      "Custom store domain",
       "Dedicated support",
     ],
   },
@@ -75,6 +76,7 @@ const PLANS = [
     badge: null,
     features: [
       "Everything in Business",
+      "Custom store domain",
       "Unlimited team members",
       "Custom integrations",
       "API access",
