@@ -12,6 +12,7 @@ api.interceptors.response.use(
     const isAuthRoute = err.config?.url?.includes("/auth/");
     if (err.response?.status === 401 && !isAuthRoute) {
       localStorage.removeItem("trackeet-auth");
+      sessionStorage.removeItem("trackeet-auth");
       window.location.href = "/login";
     }
     return Promise.reject(err);

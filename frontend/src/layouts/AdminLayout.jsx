@@ -65,6 +65,14 @@ export default function AdminLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const [open, setOpen] = useState(false);
+
+  // Stop the page behind from scrolling while the mobile menu is open
+  useEffect(() => {
+    document.body.style.overflow = open ? "hidden" : "";
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [open]);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef(null);
 
@@ -94,14 +102,14 @@ export default function AdminLayout() {
     <div className="min-h-screen bg-gray-50 dark:bg-dark font-poppins">
       {open && (
         <div
-          className="fixed inset-0 bg-black/40 z-20 lg:hidden"
+          className="fixed inset-0 bg-black/40 z-[45] lg:hidden"
           onClick={() => setOpen(false)}
         />
       )}
 
       {/* Sidebar */}
       <aside
-        className={`sidebar ${open ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0`}
+        className={`sidebar z-50 lg:z-30 ${open ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0`}
       >
         <div className="flex items-center gap-3 px-5 py-5 border-b border-dark-200 dark:border-gray-700/40">
           <div className="w-9 h-9 bg-danger rounded-xl flex items-center justify-center">
@@ -118,7 +126,7 @@ export default function AdminLayout() {
           </button>
         </div>
 
-        <nav className="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto">
+        <nav className="flex-1 px-3 py-2 space-y-0.5 overflow-y-auto overscroll-contain">
           {NAV.map(({ to, icon: Icon, label, end }) => (
             <NavLink
               key={to}
@@ -134,23 +142,47 @@ export default function AdminLayout() {
           ))}
         </nav>
 
-        <div className="border-t border-dark-200 dark:border-gray-700/40 p-4 space-y-1 pb-28 lg:pb-4">
-          <button onClick={toggle} className="sidebar-link w-full">
-            {isDark ? <Sun size={18} /> : <Moon size={18} />}
-            <span>{isDark ? "Light Mode" : "Dark Mode"}</span>
-          </button>
-          <button onClick={() => navigate("/")} className="sidebar-link w-full">
-            <Home size={18} />
-            <span>Back to App</span>
-          </button>
-          <button
-            onClick={logout}
-            className="sidebar-link w-full hover:bg-danger-light hover:text-danger"
-          >
-            <LogOut size={18} />
-            <span>Logout</span>
-          </button>
-          <div className="flex items-center gap-3 px-4 py-3 mt-2 bg-gray-50 dark:bg-dark rounded-xl">
+        <div className="border-t border-dark-200 dark:border-gray-700/40 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          {/* Quick actions — one compact row */}
+          <div className="grid grid-cols-3 gap-1 mb-2">
+            <button
+              onClick={toggle}
+              className="flex flex-col items-center gap-1 py-2 rounded-xl text-[11px] font-medium text-dark-500 dark:text-gray-400 hover:bg-primary-light hover:text-primary dark:hover:bg-primary/10 transition-all"
+            >
+              {isDark ? <Sun size={18} /> : <Moon size={18} />}
+              <span>{isDark ? "Light" : "Dark"}</span>
+            </button>
+
+            <NavLink
+              to="/admin/notifications"
+              className={({ isActive }) =>
+                `relative flex flex-col items-center gap-1 py-2 rounded-xl text-[11px] font-medium transition-all hover:bg-primary-light hover:text-primary dark:hover:bg-primary/10 ${
+                  isActive
+                    ? "bg-primary-light text-primary dark:bg-primary/10"
+                    : "text-dark-500 dark:text-gray-400"
+                }`
+              }
+            >
+              <Bell size={18} />
+              <span>Alerts</span>
+              {unreadCount > 0 && (
+                <span className="absolute top-1 left-1/2 ml-2 min-w-[16px] h-4 px-1 bg-danger text-white text-[9px] font-bold rounded-full flex items-center justify-center">
+                  {unreadCount > 9 ? "9+" : unreadCount}
+                </span>
+              )}
+            </NavLink>
+
+            <button
+              onClick={logout}
+              className="flex flex-col items-center gap-1 py-2 rounded-xl text-[11px] font-medium text-dark-500 dark:text-gray-400 hover:bg-danger-light hover:text-danger transition-all"
+            >
+              <LogOut size={18} />
+              <span>Logout</span>
+            </button>
+          </div>
+
+          {/* User info — pinned at the very bottom */}
+          <div className="flex items-center gap-3 px-3 py-2.5 bg-gray-50 dark:bg-dark rounded-xl">
             <div
               className={`avatar w-8 h-8 text-sm flex-shrink-0 ${avatarColor(user?.firstName || "")}`}
             >

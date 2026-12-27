@@ -4,7 +4,7 @@ import { useForm } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
 import * as yup from "yup";
 import { Eye, EyeOff, Mail, Lock, ArrowRight, Shield } from "lucide-react";
-import useAuthStore from "../../store/authStore.js";
+import useAuthStore, { setRememberMe } from "../../store/authStore.js";
 import toast from "react-hot-toast";
 import Navbar from "../landing/Navbar.jsx";
 import Footer from "../landing/Footer.jsx";
@@ -27,6 +27,21 @@ export default function LoginPage() {
   const [userId2FA, setUserId2FA] = useState(null);
   const [twoFACode, setTwoFACode] = useState("");
   const [verifying, setVerifying] = useState(false);
+  const [remember, setRemember] = useState(() => {
+    try {
+      return localStorage.getItem("trackeet_remember") !== "0";
+    } catch {
+      return true;
+    }
+  });
+
+  const savedEmail = (() => {
+    try {
+      return localStorage.getItem("trackeet_saved_email") || "";
+    } catch {
+      return "";
+    }
+  })();
 
   const {
     register,
@@ -34,7 +49,17 @@ export default function LoginPage() {
     formState: { errors },
   } = useForm({
     resolver: yupResolver(schema),
+    defaultValues: { email: savedEmail },
   });
+
+  // Save (or forget) the choice and the email just before signing in
+  const applyRemember = (email) => {
+    setRememberMe(remember);
+    try {
+      if (remember && email) localStorage.setItem("trackeet_saved_email", email);
+      else localStorage.removeItem("trackeet_saved_email");
+    } catch {}
+  };
 
   useEffect(() => {
     const h = () => setScrolled(window.scrollY > 20);
@@ -48,16 +73,19 @@ export default function LoginPage() {
       const res = await authAPI.login({
         email: data.email,
         password: data.password,
+        remember,
       });
 
       // 2FA required
       if (res.data.requires2FA) {
+        setUserEmail(data.email);
         setRequires2FA(true);
         setUserId2FA(res.data.userId);
         return;
       }
 
       const { token, user } = res.data;
+      applyRemember(data.email);
       api.defaults.headers.common["Authorization"] = `Bearer ${token}`;
       useAuthStore.getState().setUser(user);
       useAuthStore.getState().setToken(token);
@@ -88,7 +116,9 @@ export default function LoginPage() {
       const res = await authAPI.validate2FA({
         userId: userId2FA,
         code: twoFACode,
+        remember,
       });
+      applyRemember(userEmail);
       api.defaults.headers.common["Authorization"] = `Bearer ${res.data.token}`;
       useAuthStore.getState().setUser(res.data.user);
       useAuthStore.getState().setToken(res.data.token);
@@ -226,6 +256,30 @@ export default function LoginPage() {
                       <p className="input-error">{errors.password.message}</p>
                     )}
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setRemember((r) => !r)}
+                    className="flex items-center gap-2.5 select-none"
+                    aria-pressed={remember}
+                  >
+                    <span
+                      className={`w-5 h-5 rounded-md border-2 flex items-center justify-center transition-colors ${
+                        remember ? "bg-primary border-primary" : "border-dark-300 dark:border-gray-600"
+                      }`}
+                    >
+                      {remember && (
+                        <svg viewBox="0 0 20 20" className="w-3.5 h-3.5 text-white" fill="currentColor">
+                          <path
+                            fillRule="evenodd"
+                            d="M16.7 5.3a1 1 0 010 1.4l-7.5 7.5a1 1 0 01-1.4 0L3.3 9.7a1 1 0 011.4-1.4l3.8 3.8 6.8-6.8a1 1 0 011.4 0z"
+                            clipRule="evenodd"
+                          />
+                        </svg>
+                      )}
+                    </span>
+                    <span className="text-sm text-dark-500 dark:text-gray-400">Remember me</span>
+                  </button>
 
                   <button
                     type="submit"

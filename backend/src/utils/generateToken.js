@@ -1,4 +1,7 @@
-import jwt from 'jsonwebtoken'
+import jwt from "jsonwebtoken";
 
-export const generateToken = (id) =>
-  jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRES_IN || '30d' })
+// remember = true → long login (30 days); false → 1 day
+export const generateToken = (id, remember = true) =>
+  jwt.sign({ id }, process.env.JWT_SECRET, {
+    expiresIn: remember ? process.env.JWT_EXPIRES_IN || "30d" : "1d",
+  });

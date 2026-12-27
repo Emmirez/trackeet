@@ -249,7 +249,7 @@ export const register = asyncHandler(async (req, res) => {
 });
 
 export const login = asyncHandler(async (req, res) => {
-  const { email, password } = req.body;
+  const { email, password, remember } = req.body;
   if (!email || !password) throw new AppError("Email and password required");
   const user = await User.findOne({ email }).select("+password");
   if (!user || !(await user.matchPassword(password)))
@@ -270,7 +270,7 @@ export const login = asyncHandler(async (req, res) => {
       message: "Enter your 2FA code to continue",
     });
   }
-  const token = generateToken(user._id);
+  const token = generateToken(user._id, remember !== false);
   res.json({
     success: true,
     token,
@@ -483,7 +483,7 @@ export const disable2FA = asyncHandler(async (req, res) => {
 
 // Step 4 — Validate 2FA on login
 export const validate2FA = asyncHandler(async (req, res) => {
-  const { userId, code } = req.body;
+  const { userId, code, remember } = req.body;
 
   // Fetch fresh with secret
   const user = await User.findById(userId).select(
@@ -509,7 +509,7 @@ export const validate2FA = asyncHandler(async (req, res) => {
 
   if (!verified) throw new AppError("Invalid 2FA code", 401);
 
-  const token = generateToken(user._id);
+  const token = generateToken(user._id, remember !== false);
   res.json({
     success: true,
     token,

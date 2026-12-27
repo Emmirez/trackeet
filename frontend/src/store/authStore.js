@@ -1,6 +1,47 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { persist, createJSONStorage } from "zustand/middleware";
 import api from "../services/api.js";
+
+// "Remember me": ticked → saved on this device; unticked → cleared when the browser closes
+const REMEMBER_KEY = "trackeet_remember";
+export const setRememberMe = (on) => {
+  try {
+    localStorage.setItem(REMEMBER_KEY, on ? "1" : "0");
+  } catch {}
+};
+const rememberOn = () => {
+  try {
+    return localStorage.getItem(REMEMBER_KEY) !== "0";
+  } catch {
+    return true;
+  }
+};
+const authStorage = {
+  getItem: (name) => {
+    try {
+      return sessionStorage.getItem(name) ?? localStorage.getItem(name);
+    } catch {
+      return null;
+    }
+  },
+  setItem: (name, value) => {
+    try {
+      if (rememberOn()) {
+        localStorage.setItem(name, value);
+        sessionStorage.removeItem(name);
+      } else {
+        sessionStorage.setItem(name, value);
+        localStorage.removeItem(name);
+      }
+    } catch {}
+  },
+  removeItem: (name) => {
+    try {
+      localStorage.removeItem(name);
+      sessionStorage.removeItem(name);
+    } catch {}
+  },
+};
 
 const useAuthStore = create(
   persist(
@@ -66,6 +107,7 @@ const useAuthStore = create(
     }),
     {
       name: "trackeet-auth",
+      storage: createJSONStorage(() => authStorage),
       partialize: (s) => ({ user: s.user, token: s.token }),
     },
   ),

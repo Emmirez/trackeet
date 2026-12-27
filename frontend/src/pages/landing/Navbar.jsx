@@ -87,7 +87,7 @@ export default function Navbar({ scrolled }) {
           </div>
 
           {/* Mobile: dark toggle + Start Free + hamburger */}
-          <div className="md:hidden flex items-center gap-2">
+          <div className="md:hidden flex items-center gap-1 ml-3">
             <button
               onClick={toggle}
               className="p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
@@ -99,8 +99,16 @@ export default function Navbar({ scrolled }) {
               )}
             </button>
             <Link
+              to="/login"
+              aria-label="Login"
+              title="Login"
+              className="p-2 rounded-xl text-primary hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+            >
+              <LogIn size={18} />
+            </Link>
+            <Link
               to="/register"
-              className="btn btn-primary btn-sm text-xs px-3 py-2"
+              className="btn btn-primary btn-sm text-xs px-3 py-2 whitespace-nowrap"
             >
               Start Free
             </Link>
