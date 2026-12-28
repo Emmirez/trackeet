@@ -1,6 +1,7 @@
 import StoreCoupon from "../models/StoreCoupon.js";
 import User from "../models/User.js";
 import { asyncHandler, AppError } from "../utils/appError.js";
+import { couponExpired } from "../services/checkoutService.js";
 
 // Owner — get all coupons
 export const getCoupons = asyncHandler(async (req, res) => {
@@ -66,6 +67,13 @@ export const updateCoupon = asyncHandler(async (req, res) => {
     isActive,
   } = req.body;
 
+  const nextType = discountType ?? coupon.discountType;
+  const nextValue = discountValue ?? coupon.discountValue;
+  if (!nextValue || nextValue <= 0)
+    throw new AppError("Discount value must be greater than 0", 400);
+  if (nextType === "percent" && nextValue > 100)
+    throw new AppError("Percentage discount cannot exceed 100%", 400);
+
   if (description !== undefined) coupon.description = description;
   if (discountType !== undefined) coupon.discountType = discountType;
   if (discountValue !== undefined) coupon.discountValue = discountValue;
@@ -104,8 +112,8 @@ export const validateCoupon = asyncHandler(async (req, res) => {
 
   if (!coupon) throw new AppError("Invalid coupon code", 404);
 
-  // Check expiry
-  if (coupon.expiresAt && new Date() > coupon.expiresAt) {
+  // Check expiry (valid until the end of the expiry day)
+  if (couponExpired(coupon)) {
     throw new AppError("This coupon has expired", 400);
   }
 
@@ -148,12 +156,23 @@ export const validateCoupon = asyncHandler(async (req, res) => {
 // Public — mark coupon as used (called after order is placed)
 export const useCoupon = asyncHandler(async (req, res) => {
   const { code, storeName } = req.body;
+  if (!code?.trim() || !storeName) return res.json({ success: true });
 
-  const store = await User.findOne({ storeName });
+  const store = await User.findOne({ storeName }).select("_id");
   if (!store) throw new AppError("Store not found", 404);
 
-  await StoreCoupon.findOneAndUpdate(
-    { user: store._id, code: code.toUpperCase().trim() },
+  // Only count active coupons that are still under their limit
+  await StoreCoupon.updateOne(
+    {
+      user: store._id,
+      code: code.toUpperCase().trim(),
+      isActive: true,
+      $or: [
+        { maxUses: null },
+        { maxUses: { $exists: false } },
+        { $expr: { $lt: ["$usedCount", "$maxUses"] } },
+      ],
+    },
     { $inc: { usedCount: 1 } },
   );
 

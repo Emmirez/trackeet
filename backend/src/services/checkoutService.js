@@ -99,6 +99,14 @@ export const deliveryQuote = (settings, delivery = {}, subtotal = 0) => {
   return free(label) || { fee: Math.max(0, Number(fee) || 0), label };
 };
 
+// A coupon stays valid until the END of its expiry day
+export const couponExpired = (coupon) => {
+  if (!coupon.expiresAt) return false;
+  const end = new Date(coupon.expiresAt);
+  end.setUTCHours(23, 59, 59, 999);
+  return new Date() > end;
+};
+
 //  Coupon check (same rules as the storefront coupon box)
 export const applyCoupon = async (userId, code, subtotal) => {
   if (!code?.trim()) return { discount: 0, couponCode: null };
@@ -108,7 +116,7 @@ export const applyCoupon = async (userId, code, subtotal) => {
     isActive: true,
   });
   if (!coupon) throw new Error("Invalid coupon code");
-  if (coupon.expiresAt && new Date() > coupon.expiresAt) throw new Error("This coupon has expired");
+  if (couponExpired(coupon)) throw new Error("This coupon has expired");
   if (coupon.maxUses && coupon.usedCount >= coupon.maxUses) {
     throw new Error("This coupon has reached its usage limit");
   }

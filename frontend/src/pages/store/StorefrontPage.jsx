@@ -289,7 +289,7 @@ function StoreContent({
     }
   };
 
-  const handleCartOrder = (cartItems) => {
+  const handleCartOrder = (cartItems, coupon) => {
     const waPhone = getWaPhone();
     if (!waPhone) return;
 
@@ -312,11 +312,16 @@ function StoreContent({
       })
       .join("\n\n");
 
-    const total = cartItems.reduce((s, i) => s + i.price * i.quantity, 0);
+    const subtotal = cartItems.reduce((s, i) => s + i.price * i.quantity, 0);
+    const discount = coupon ? Math.min(coupon.discountAmount || 0, subtotal) : 0;
+    const total = subtotal - discount;
 
     const msg = encodeURIComponent(
       `Hello! 👋 I'd like to order the following items:\n\n` +
         `${itemsList}\n\n` +
+        (discount > 0
+          ? `🧾 Subtotal: ${fmtN(subtotal)}\n🎟️ Coupon *${coupon.code}*: -${fmtN(discount)}\n`
+          : "") +
         `💰 *Total: ${fmtN(total)}*\n\n` +
         `Please confirm availability. Thank you!`,
     );

@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { useCart } from "../../../context/CartContext.jsx";
 import { useCheckout } from "./CheckoutContext.jsx";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { optimizeImg } from "../../../utils/image.js";
 import axios from "axios";
 
@@ -52,7 +52,7 @@ export default function CartDrawer({
           orderAmount: totalPrice,
         },
       );
-      setAppliedCoupon(res.data.coupon);
+       setAppliedCoupon({ ...res.data.coupon, forAmount: totalPrice }); 
     } catch (err) {
       setCouponError(err.response?.data?.message || "Invalid coupon code");
       setAppliedCoupon(null);
@@ -66,6 +66,24 @@ export default function CartDrawer({
     setCouponCode("");
     setCouponError("");
   };
+
+  // Cart changed after the coupon was applied → check it again for the new total
+  useEffect(() => {
+    if (!appliedCoupon || appliedCoupon.forAmount === totalPrice) return;
+    axios
+      .post(`${import.meta.env.VITE_API_URL}/store-coupons/validate`, {
+        code: appliedCoupon.code,
+        storeName: store?.storeName,
+        orderAmount: totalPrice,
+      })
+      .then((res) => setAppliedCoupon({ ...res.data.coupon, forAmount: totalPrice }))
+      .catch((err) => {
+        setAppliedCoupon(null);
+        setCouponError(
+          err.response?.data?.message || "Coupon no longer applies to this cart",
+        );
+      });
+  }, [totalPrice]);
 
   const finalTotal = appliedCoupon ? appliedCoupon.finalAmount : totalPrice;
 
