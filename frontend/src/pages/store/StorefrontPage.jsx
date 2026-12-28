@@ -156,6 +156,17 @@ function StoreContent({
     return phone; // already 234...
   };
 
+  // Product link: shop.example.com/product/123 on a custom domain,
+  // gettrackeet.com/store/name/product/123 on Trackeet
+  const productLink = (product) => {
+    const host = window.location.hostname;
+    const onTrackeet =
+      /(^|\.)gettrackeet\.com$/.test(host) || host === "localhost" || host.endsWith(".vercel.app");
+    return onTrackeet
+      ? `${window.location.origin}/store/${store.storeName}/product/${product._id}`
+      : `${window.location.origin}/product/${product._id}`;
+  };
+
   const handleWhatsAppOrder = (item, quantity = 1, booking = {}) => {
     // Wishlist/recently viewed keep a short copy — use the full product (with sizes)
     const product = products.find((x) => x._id === item._id) || item;
@@ -182,10 +193,20 @@ function StoreContent({
     }
 
     const isPOS = store?.category === "pos";
-    const imageText =
-      product.images?.length > 0
-        ? `\n🖼️ *Product Photos:*\n${product.images.map((img, i) => `Photo ${i + 1}: ${img}`).join("\n")}`
-        : "";
+    // "Gender: Women · Material: PU leather"
+    const detailsText = (() => {
+      const parts = Object.entries(product.attributes || {})
+        .filter(([, v]) => v !== null && v !== undefined && v !== "" && v !== false)
+        .map(([k, v]) => {
+          const label = k
+            .replace(/([A-Z])/g, " $1")
+            .replace(/^./, (c) => c.toUpperCase());
+          return `${label}: ${v === true ? "Yes" : v}`;
+        });
+      return parts.length ? `📋 ${parts.join(" · ")}\n` : "";
+    })();
+    // WhatsApp turns this into a preview card with the photo
+    const linkText = `\n🔗 ${productLink(product)}\n`;
 
     const msg = isPOS
       ? encodeURIComponent(
@@ -215,12 +236,8 @@ function StoreContent({
             `\n` +
             (booking.date ? `📅 *Date:* ${booking.date}\n` : "") +
             (booking.time ? `⏰ *Time:* ${booking.time}\n` : "") +
-            (product.attributes && Object.keys(product.attributes).length > 0
-              ? `\n📋 *Details:* ${Object.entries(product.attributes)
-                  .map(([k, v]) => `${k}: ${v}`)
-                  .join(", ")}\n`
-              : "") +
-            imageText +
+            detailsText +
+            linkText +
             `\nPlease confirm availability. Thank you!`,
         );
 
@@ -260,14 +277,7 @@ function StoreContent({
   };
 
   const handleProductShare = async (product) => {
-    // On the store's own domain: shop.example.com/product/123
-    // On Trackeet: gettrackeet.com/store/name/product/123
-    const host = window.location.hostname;
-    const onTrackeet =
-      /(^|\.)gettrackeet\.com$/.test(host) || host === "localhost" || host.endsWith(".vercel.app");
-    const productUrl = onTrackeet
-      ? `${window.location.origin}/store/${store.storeName}/product/${product._id}`
-      : `${window.location.origin}/product/${product._id}`;
+    const productUrl = productLink(product);
     // WhatsApp turns the link into a preview card (photo, name, price)
     const text = `Check out *${product.name}* at ${store.name} 🛍️\n${productUrl}`;
 
@@ -304,13 +314,7 @@ function StoreContent({
 
     const itemsList = cartItems
       .map((item) => {
-        const imageText =
-          item.images?.length > 0
-            ? `\n🖼️ ${item.images
-                .slice(0, 2)
-                .map((img, i) => `Photo ${i + 1}: ${img}`)
-                .join(" | ")}`
-            : "";
+        const imageText = `\n   🔗 ${productLink(item)}`;
         const variantText = item.variants
           ? Object.entries(item.variants)
               .filter(([, v]) => v)
