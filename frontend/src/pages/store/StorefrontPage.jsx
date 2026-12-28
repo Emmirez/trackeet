@@ -338,6 +338,13 @@ function StoreContent({
     return () => window.removeEventListener("trackeet:choose-options", open);
   }, [products]);
 
+  // "View cart" from the product modal
+  useEffect(() => {
+    const openCart = () => setCartOpen(true);
+    window.addEventListener("trackeet:open-cart", openCart);
+    return () => window.removeEventListener("trackeet:open-cart", openCart);
+  }, []);
+
   return (
     <div className="bg-white" style={{ colorScheme: "light" }}>
       {/* Recently Viewed */}

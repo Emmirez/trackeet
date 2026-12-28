@@ -5,6 +5,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { reviewAPI } from "../../../services/api.js";
 import toast from "react-hot-toast";
 import { useCheckout } from "./CheckoutContext.jsx";
+import { useCart } from "../../../context/CartContext.jsx";
 
 const fmtN = (n) => "₦" + (n || 0).toLocaleString("en-NG");
 
@@ -214,6 +215,7 @@ export default function StoreProductModal({
   const [reviewComment, setReviewComment] = useState("");
   const [selectedVariants, setSelectedVariants] = useState({});
   const { enabled: payEnabled, openCheckout } = useCheckout();
+  const { totalItems = 0 } = useCart() || {};
 
   useEffect(() => {
     // Groups with only one option (e.g. one colour) are picked automatically
@@ -642,6 +644,20 @@ export default function StoreProductModal({
               )}
 
               
+              {/* Quick way to the cart once something is in it */}
+              {totalItems > 0 &&
+                !["beauty", "home_services", "printing", "freelance", "pos"].includes(category) && (
+                  <button
+                    onClick={() => {
+                      onClose();
+                      window.dispatchEvent(new Event("trackeet:open-cart"));
+                    }}
+                    className="w-full text-sm font-bold text-purple-700 bg-purple-50 hover:bg-purple-100 py-2.5 rounded-2xl transition-colors"
+                  >
+                    🛒 View cart ({totalItems}) →
+                  </button>
+                )}
+
               {/* Pay online with Paystack — product categories only */}
               {payEnabled &&
                 !["beauty", "home_services", "printing", "freelance", "pos"].includes(category) && (
