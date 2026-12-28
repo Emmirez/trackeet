@@ -611,7 +611,7 @@ function StoreContent({
         open={wishlistOpen}
         onClose={() => setWishlistOpen(false)}
         onOrder={handleWhatsAppOrder}
-        onProductClick={(p) => setRvProduct(p)}
+        onProductClick={(p) => setRvProduct(products.find((x) => x._id === p._id) || p)}
         category={store.category}
       />
 
@@ -623,7 +623,7 @@ function StoreContent({
             onOrder={handleCartOrder}
             store={store}
             onProductClick={(p) => {
-              setRvProduct(p);
+              setRvProduct(products.find((x) => x._id === p._id) || p);
             }}
           />
         </>
