@@ -101,12 +101,20 @@ const CATEGORIES = [
   },
 ];
 
+// Nigerian mobile: 0803…, 0703…, 0906…, +234803…, 234803…
+const NG_PHONE = /^(?:\+?234|0)[789][01]\d{8}$/;
+const cleanPhone = (v = "") => v.replace(/[\s\-()]/g, "");
+const PHONE_MSG = "Enter a valid phone number, e.g. 0803 123 4567";
+
 const schema = yup.object({
-  firstName: yup.string().required("First name required"),
-  lastName: yup.string().required("Last name required"),
-  businessName: yup.string().required("Business name required"),
-  email: yup.string().email("Invalid email").required(),
-  phone: yup.string().required("Phone required"),
+  firstName: yup.string().trim().required("First name required"),
+  lastName: yup.string().trim().required("Last name required"),
+  businessName: yup.string().trim().required("Business name required"),
+  email: yup.string().trim().lowercase().email("Invalid email").required("Email required"),
+  phone: yup
+    .string()
+    .required("Phone required")
+    .test("ng-phone", PHONE_MSG, (v) => NG_PHONE.test(cleanPhone(v))),
   password: yup
     .string()
     .min(6, "Password must be at least 6 characters")
@@ -181,15 +189,14 @@ export default function RegisterPage() {
     try {
       const res = await authAPI.register({
         ...data,
+        phone: cleanPhone(data.phone),
         businessCategory: selectedCategory,
         ref: refCode || referralCode || undefined,
       });
       const { token, user } = res.data;
 
       // Log user in directly
-      import("../../services/api.js").then(({ default: api }) => {
-        api.defaults.headers.common["Authorization"] = `Bearer ${token}`;
-      });
+      api.defaults.headers.common["Authorization"] = `Bearer ${token}`;
       useAuthStore.getState().setUser(user);
       useAuthStore.getState().setToken(token);
 
@@ -246,11 +253,12 @@ export default function RegisterPage() {
     if (!google.firstName?.trim()) return toast.error("First name required");
     if (!gBusiness.trim()) return toast.error("Business name required");
     if (!gPhone.trim()) return toast.error("Phone required");
+    if (!NG_PHONE.test(cleanPhone(gPhone))) return toast.error(PHONE_MSG);
     handleGoogle(google.credential, {
-      firstName: google.firstName,
-      lastName: google.lastName,
-      businessName: gBusiness,
-      phone: gPhone,
+      firstName: google.firstName.trim(),
+      lastName: (google.lastName || "").trim(),
+      businessName: gBusiness.trim(),
+      phone: cleanPhone(gPhone),
     });
   };
 
@@ -566,6 +574,8 @@ export default function RegisterPage() {
                         value={gPhone}
                         onChange={(e) => setGPhone(e.target.value)}
                         type="tel"
+                        autoComplete="tel"
+                        inputMode="tel"
                         placeholder="+234 800 000 0000"
                         className="input pl-9"
                       />
@@ -647,6 +657,7 @@ export default function RegisterPage() {
                     i: Building2,
                     t: "text",
                     p: "e.g. Amaka Fashion Store",
+                    a: "organization",
                   },
                   {
                     n: "email",
@@ -654,6 +665,7 @@ export default function RegisterPage() {
                     i: Mail,
                     t: "email",
                     p: "you@business.com",
+                    a: "email",
                   },
                   {
                     n: "phone",
@@ -661,6 +673,7 @@ export default function RegisterPage() {
                     i: Phone,
                     t: "tel",
                     p: "+234 800 000 0000",
+                    a: "tel",
                   },
                 ].map((f) => (
                   <div key={f.n}>
@@ -673,6 +686,7 @@ export default function RegisterPage() {
                       <input
                         {...register(f.n)}
                         type={f.t}
+                        autoComplete={f.a}
                         placeholder={f.p}
                         className={`input pl-9 ${errors[f.n] ? "border-danger" : ""}`}
                       />
@@ -693,6 +707,7 @@ export default function RegisterPage() {
                     <input
                       {...register("password")}
                       type={showPwd ? "text" : "password"}
+                      autoComplete="new-password"
                       placeholder="Min 6 characters"
                       className={`input pl-9 pr-9 ${errors.password ? "border-danger" : ""}`}
                     />
@@ -719,6 +734,7 @@ export default function RegisterPage() {
                     <input
                       {...register("confirmPassword")}
                       type={showPwd ? "text" : "password"}
+                      autoComplete="new-password"
                       placeholder="Re-enter your password"
                       className={`input pl-9 pr-9 ${errors.confirmPassword ? "border-danger" : ""}`}
                     />
