@@ -150,17 +150,23 @@ export default function CartDrawer({
                   onClick={() => onProductClick?.(item)}
                   className="flex-1 min-w-0 text-left hover:opacity-70 transition-opacity"
                 >
-                  <p className="text-sm font-bold text-gray-800 truncate">
+                  <p className="text-sm font-bold text-gray-800 line-clamp-2">
                     {item.name}
                   </p>
                   {item.variants &&
                     Object.entries(item.variants).some(([, v]) => v) && (
-                      <p className="text-xs text-gray-500 truncate">
+                      <div className="flex flex-wrap gap-1 my-1">
                         {Object.entries(item.variants)
                           .filter(([, v]) => v)
-                          .map(([k, v]) => `${k}: ${v}`)
-                          .join(" · ")}
-                      </p>
+                          .map(([k, v]) => (
+                            <span
+                              key={k}
+                              className="text-[11px] font-semibold bg-purple-50 text-purple-700 border border-purple-100 px-1.5 py-0.5 rounded-md"
+                            >
+                              {k}: {v}
+                            </span>
+                          ))}
+                      </div>
                     )}
                   <p className="text-sm font-black text-purple-600">
                     {fmtN(item.price)}
