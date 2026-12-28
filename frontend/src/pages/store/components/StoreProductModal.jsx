@@ -566,12 +566,6 @@ export default function StoreProductModal({
                 </div>
               )}
 
-              {showVariants && (
-                <p className="text-xs text-gray-400 px-1 -mt-1">
-                  Want different sizes? Add one to cart, then pick the next size.
-                </p>
-              )}
-
               {/* Total */}
               {quantity > 1 &&
                 ![
@@ -601,17 +595,9 @@ export default function StoreProductModal({
                   onClick={() => {
                     if (missingVariant()) return;
                     onAddToCart?.(product, quantity, chosenVariants);
-                    const picked = Object.values(chosenVariants).join(" · ");
-                    toast.success(
-                      picked
-                        ? `Added ${quantity} × ${picked} 🛒 Pick another size to add more`
-                        : `${product.name} added to cart! 🛒`,
-                      { duration: 2500 },
-                    );
-                    if (showVariants) {
-                      setSelectedVariants({});
-                      setQuantity(1);
-                    }
+                    toast.success(`${product.name} added to cart! 🛒`, {
+                      duration: 1500,
+                    });
                   }}
                   className="w-full flex items-center justify-center gap-2 bg-purple-600 hover:bg-purple-700 text-white py-3.5 rounded-2xl font-bold text-base transition-colors"
                 >
