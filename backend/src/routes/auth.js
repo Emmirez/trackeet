@@ -11,11 +11,12 @@ import {
   verify2FA,
   disable2FA,
   validate2FA,
+  googleAuth,
 } from "../controllers/authController.js";
 import { protect } from "../middleware/auth.js";
 const r = express.Router();
 r.post("/register", register);
-router.post("/google", googleAuth);
+r.post("/google", googleAuth);
 r.post("/login", login);
 r.get("/me", protect, getMe);
 r.post("/forgot-password", forgotPassword);
