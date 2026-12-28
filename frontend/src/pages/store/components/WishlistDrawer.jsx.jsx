@@ -12,6 +12,7 @@ export default function WishlistDrawer({
   onOrder,
   onProductClick,
   category,
+  products = [],
 }) {
   const { items, removeItem, total } = useWishlist();
   const { addItem } = useCart();
@@ -30,7 +31,13 @@ export default function WishlistDrawer({
   return (
     <>
       <div className="fixed inset-0 bg-black/50 z-40" onClick={onClose} />
-      <div className="fixed bottom-0 left-0 right-0 z-50 bg-white rounded-t-3xl max-h-[85vh] flex flex-col shadow-2xl">
+      <div
+        className="fixed bottom-0 left-0 right-0 z-50 bg-white rounded-t-3xl flex flex-col shadow-2xl"
+        style={{
+          maxHeight:
+            typeof CSS !== "undefined" && CSS.supports?.("height", "100dvh") ? "88dvh" : "85vh",
+        }}
+      >
         {/* Header */}
         <div className="flex items-center justify-between p-5 border-b border-gray-100">
           <div>
@@ -112,7 +119,13 @@ export default function WishlistDrawer({
                   {showCart && item.inStock && (
                     <button
                       onClick={() => {
-                        addItem(item);
+                        // Use the full product so sizes/colours are checked
+                        const full = products.find((p) => p._id === item._id) || item;
+                        const added = addItem(full);
+                        if (added === false) {
+                          onClose(); // product view opens to pick a size
+                          return;
+                        }
                         toast.success("Added to cart! 🛒", { duration: 1500 });
                       }}
                       className="w-8 h-8 bg-purple-600 rounded-xl flex items-center justify-center hover:bg-purple-700 text-white font-bold text-lg"

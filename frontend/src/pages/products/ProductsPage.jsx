@@ -1607,8 +1607,17 @@ export default function ProductsPage() {
       {/* Modal */}
       {showAdd && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-4">
-          <div className="bg-white dark:bg-surface rounded-3xl shadow-2xl w-full max-w-md max-h-[92vh] overflow-y-auto">
-            <div className="flex items-center justify-between p-5 border-b border-dark-200 dark:border-gray-700 sticky top-0 bg-white dark:bg-surface z-10">
+          <div
+            className="bg-white dark:bg-surface rounded-3xl shadow-2xl w-full max-w-md flex flex-col overflow-hidden"
+            style={{
+              maxHeight:
+                typeof CSS !== "undefined" && CSS.supports?.("height", "100dvh")
+                  ? "calc(100dvh - 2rem)"
+                  : "85vh",
+            }}
+          >
+            {/* Header — stays fixed at the top */}
+            <div className="flex-shrink-0 flex items-center justify-between p-5 border-b border-dark-200 dark:border-gray-700 bg-white dark:bg-surface">
               <h3 className="font-bold text-dark dark:text-white">
                 {editProduct
                   ? `Edit ${config.productLabel}`
@@ -1622,7 +1631,7 @@ export default function ProductsPage() {
               </button>
             </div>
 
-            <div className="p-5 space-y-4">
+            <div className="flex-1 overflow-y-auto overscroll-contain p-5 space-y-4">
               {/* Images */}
               <div>
                 <label className="label">

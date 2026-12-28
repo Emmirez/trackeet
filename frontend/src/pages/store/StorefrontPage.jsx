@@ -135,6 +135,7 @@ function StoreContent({
       category: product.category,
       inStock: product.inStock,
       whatsappOrderable: product.whatsappOrderable,
+      variants: product.variants,
     });
   };
 
@@ -145,7 +146,9 @@ function StoreContent({
     return phone; // already 234...
   };
 
-  const handleWhatsAppOrder = (product, quantity = 1, booking = {}) => {
+  const handleWhatsAppOrder = (item, quantity = 1, booking = {}) => {
+    // Wishlist/recently viewed keep a short copy — use the full product (with sizes)
+    const product = products.find((x) => x._id === item._id) || item;
     const waPhone = getWaPhone();
     if (!waPhone) return;
 
@@ -662,6 +665,7 @@ function StoreContent({
         onOrder={handleWhatsAppOrder}
         onProductClick={(p) => setRvProduct(products.find((x) => x._id === p._id) || p)}
         category={store.category}
+        products={products}
       />
 
       {showCart && (
