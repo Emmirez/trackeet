@@ -411,6 +411,9 @@ const afterSignup = async (user, ref) => {
     html: `
     <div style="font-family:sans-serif;max-width:560px;margin:0 auto;">
       <div style="background:linear-gradient(135deg,#7C3AED,#6366F1);padding:32px;border-radius:16px 16px 0 0;text-align:center;">
+        <div style="display:inline-block;background:#fff;border-radius:16px;padding:10px;margin-bottom:12px;">
+          <img src="https://www.gettrackeet.com/Trackeet-logo.png" alt="Trackeet" width="44" height="44" style="display:block;width:44px;height:44px;border:0;" />
+        </div>
         <h1 style="color:#fff;margin:0;font-size:24px;">TRACKEET</h1>
         <p style="color:rgba(255,255,255,0.8);margin:4px 0 0;font-size:13px;">Smart Invoicing & WhatsApp Commerce</p>
       </div>

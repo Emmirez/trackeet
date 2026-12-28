@@ -77,7 +77,13 @@ export default function CartDrawer({
       <div className="fixed inset-0 bg-black/50 z-40" onClick={onClose} />
 
       {/* Drawer */}
-      <div className="fixed bottom-0 left-0 right-0 z-50 bg-white rounded-t-3xl max-h-[85vh] flex flex-col shadow-2xl">
+      <div
+        className="fixed bottom-0 left-0 right-0 z-50 bg-white rounded-t-3xl flex flex-col shadow-2xl"
+        style={{
+          maxHeight:
+            typeof CSS !== "undefined" && CSS.supports?.("height", "100dvh") ? "88dvh" : "85vh",
+        }}
+      >
         {/* Header */}
         <div className="flex items-center justify-between p-5 border-b border-gray-100">
           <div>
@@ -117,7 +123,7 @@ export default function CartDrawer({
           ) : (
             items.map((item) => (
               <div
-                key={item._id}
+                key={item.lineId || item._id}
                 className="flex items-center gap-3 bg-gray-50 rounded-2xl p-3"
               >
                 {/* Image — clickable */}
@@ -147,6 +153,15 @@ export default function CartDrawer({
                   <p className="text-sm font-bold text-gray-800 truncate">
                     {item.name}
                   </p>
+                  {item.variants &&
+                    Object.entries(item.variants).some(([, v]) => v) && (
+                      <p className="text-xs text-gray-500 truncate">
+                        {Object.entries(item.variants)
+                          .filter(([, v]) => v)
+                          .map(([k, v]) => `${k}: ${v}`)
+                          .join(" · ")}
+                      </p>
+                    )}
                   <p className="text-sm font-black text-purple-600">
                     {fmtN(item.price)}
                   </p>
@@ -163,7 +178,7 @@ export default function CartDrawer({
                 {/* Quantity controls */}
                 <div className="flex items-center gap-2 flex-shrink-0">
                   <button
-                    onClick={() => updateQuantity(item._id, item.quantity - 1)}
+                    onClick={() => updateQuantity(item.lineId || item._id, item.quantity - 1)}
                     className="w-7 h-7 bg-white border-2 border-gray-200 rounded-lg flex items-center justify-center hover:border-purple-400 transition-colors"
                   >
                     <Minus size={12} />
@@ -172,13 +187,13 @@ export default function CartDrawer({
                     {item.quantity}
                   </span>
                   <button
-                    onClick={() => updateQuantity(item._id, item.quantity + 1)}
+                    onClick={() => updateQuantity(item.lineId || item._id, item.quantity + 1)}
                     className="w-7 h-7 bg-white border-2 border-gray-200 rounded-lg flex items-center justify-center hover:border-purple-400 transition-colors"
                   >
                     <Plus size={12} />
                   </button>
                   <button
-                    onClick={() => removeItem(item._id)}
+                    onClick={() => removeItem(item.lineId || item._id)}
                     className="w-7 h-7 bg-red-50 rounded-lg flex items-center justify-center hover:bg-red-100 transition-colors ml-1"
                   >
                     <Trash2 size={12} className="text-red-500" />
@@ -284,7 +299,7 @@ export default function CartDrawer({
                       price: i.price,
                       quantity: i.quantity,
                       image: i.images?.[0],
-                      variants: {},
+                      variants: i.variants || {},
                     })),
                     {
                       couponCode: appliedCoupon?.code || null,

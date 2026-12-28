@@ -18,26 +18,41 @@ export function CartProvider({ children, storeName }) {
     localStorage.setItem(storageKey, JSON.stringify(items));
   }, [items, storageKey]);
 
-  const addItem = (product) => {
+  // Each cart line = product + chosen options (e.g. Size 40 and Size 42 are separate lines)
+  const variantKey = (v = {}) =>
+    Object.keys(v)
+      .filter((k) => v[k])
+      .sort()
+      .map((k) => `${k}:${v[k]}`)
+      .join("|");
+  const lineOf = (i) => i.lineId || i._id;
+
+  const addItem = (product, quantity = 1, variants = {}) => {
+    const vk = variantKey(variants);
+    const lineId = vk ? `${product._id}__${vk}` : product._id;
     setItems((prev) => {
-      const exists = prev.find((i) => i._id === product._id);
+      const exists = prev.find((i) => lineOf(i) === lineId);
       if (exists) {
         return prev.map((i) =>
-          i._id === product._id ? { ...i, quantity: i.quantity + 1 } : i,
+          lineOf(i) === lineId ? { ...i, quantity: i.quantity + quantity } : i,
         );
       }
-      return [...prev, { ...product, quantity: 1 }];
+      return [
+        ...prev,
+        { ...product, lineId, variants: vk ? variants : undefined, quantity },
+      ];
     });
   };
 
-  const removeItem = (productId) => {
-    setItems((prev) => prev.filter((i) => i._id !== productId));
+  // Pass the cart line's lineId (old items without one use _id)
+  const removeItem = (lineId) => {
+    setItems((prev) => prev.filter((i) => lineOf(i) !== lineId));
   };
 
-  const updateQuantity = (productId, quantity) => {
-    if (quantity < 1) return removeItem(productId);
+  const updateQuantity = (lineId, quantity) => {
+    if (quantity < 1) return removeItem(lineId);
     setItems((prev) =>
-      prev.map((i) => (i._id === productId ? { ...i, quantity } : i)),
+      prev.map((i) => (lineOf(i) === lineId ? { ...i, quantity } : i)),
     );
   };
 

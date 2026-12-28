@@ -188,8 +188,8 @@ function StoreContent({
     window.open(`https://wa.me/${waPhone}?text=${msg}`, "_blank");
   };
 
-  const handleAddToCart = (product, quantity = 1) => {
-    for (let i = 0; i < quantity; i++) addItem(product);
+  const handleAddToCart = (product, quantity = 1, variants = {}) => {
+    addItem(product, quantity, variants);
     trackPixel("AddToCart", {
       content_ids: [product._id],
       content_name: product.name,
@@ -273,7 +273,13 @@ function StoreContent({
                 .map((img, i) => `Photo ${i + 1}: ${img}`)
                 .join(" | ")}`
             : "";
-        return `🛍️ *${item.name}* x${item.quantity} — ${fmtN(item.price * item.quantity)}${imageText}`;
+        const variantText = item.variants
+          ? Object.entries(item.variants)
+              .filter(([, v]) => v)
+              .map(([k, v]) => `\n   • ${k}: *${v}*`)
+              .join("")
+          : "";
+        return `🛍️ *${item.name}* x${item.quantity} — ${fmtN(item.price * item.quantity)}${variantText}${imageText}`;
       })
       .join("\n\n");
 

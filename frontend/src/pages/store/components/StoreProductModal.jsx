@@ -8,6 +8,13 @@ import { useCheckout } from "./CheckoutContext.jsx";
 
 const fmtN = (n) => "₦" + (n || 0).toLocaleString("en-NG");
 
+// Fit the visible screen on phones (dvh ignores the space under the browser bar)
+const MODAL_MAX_H =
+  typeof CSS !== "undefined" && CSS.supports?.("height", "100dvh") ? "88dvh" : "85vh";
+
+// Categories that don't show size/colour choices
+const NO_VARIANT_CATEGORIES = ["food", "beauty", "home_services", "freelance", "pos", "pharmacy"];
+
 // Category-specific modal config
 const MODAL_CONFIG = {
   fashion: {
@@ -273,6 +280,28 @@ export default function StoreProductModal({
 
   const cfg = MODAL_CONFIG[category] || MODAL_CONFIG.general;
 
+  const showVariants =
+    product.variants?.length > 0 && !NO_VARIANT_CATEGORIES.includes(category);
+
+  // Only the options the buyer actually picked
+  const chosenVariants = Object.fromEntries(
+    Object.entries(selectedVariants).filter(([, v]) => v),
+  );
+
+  // Stops the action and points the buyer to the missing choice
+  const missingVariant = () => {
+    if (!showVariants) return false;
+    const missing = product.variants.find(
+      (v) => v.options?.length && !selectedVariants[v.name],
+    );
+    if (!missing) return false;
+    toast.error(`Please choose a ${missing.name}`);
+    document
+      .getElementById(`variant-${missing.name}`)
+      ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    return true;
+  };
+
   return (
     <div
       className="fixed inset-0 bg-black/60 z-[60] flex items-end justify-center"
@@ -280,7 +309,8 @@ export default function StoreProductModal({
     >
       <div
         id="product-modal-scroll"
-        className="bg-white w-full max-w-lg rounded-t-3xl max-h-[85vh] overflow-y-auto"
+        className="bg-white w-full max-w-lg rounded-t-3xl overflow-y-auto overscroll-contain"
+        style={{ maxHeight: MODAL_MAX_H }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Image carousel */}
@@ -457,18 +487,10 @@ export default function StoreProductModal({
               )}
 
               {/* Variant selectors — product categories only */}
-              {product.variants?.length > 0 &&
-                ![
-                  "food",
-                  "beauty",
-                  "home_services",
-                  "freelance",
-                  "pos",
-                  "pharmacy",
-                ].includes(category) && (
+              {showVariants && (
                   <div className="space-y-3">
                     {product.variants.map((variant) => (
-                      <div key={variant.name}>
+                      <div key={variant.name} id={`variant-${variant.name}`}>
                         <p className="text-sm font-bold text-gray-700 mb-2">
                           {variant.name}
                           {selectedVariants[variant.name] && (
@@ -562,7 +584,8 @@ export default function StoreProductModal({
               ].includes(category) && (
                 <button
                   onClick={() => {
-                    onAddToCart?.(product, quantity);
+                    if (missingVariant()) return;
+                    onAddToCart?.(product, quantity, chosenVariants);
                     toast.success(`${product.name} added to cart! 🛒`, {
                       duration: 1500,
                     });
@@ -579,10 +602,7 @@ export default function StoreProductModal({
                 !["beauty", "home_services", "printing", "freelance", "pos"].includes(category) && (
                   <button
                     onClick={() => {
-                      const missing = (product.variants || []).find(
-                        (v) => v.options?.length && !selectedVariants[v.name],
-                      );
-                      if (missing) return toast.error(`Please choose a ${missing.name}`);
+                      if (missingVariant()) return;
                       openCheckout([
                         {
                           productId: product._id,
@@ -590,7 +610,7 @@ export default function StoreProductModal({
                           price: product.price,
                           quantity,
                           image: product.images?.[0],
-                          variants: selectedVariants,
+                          variants: chosenVariants,
                         },
                       ]);
                     }}
@@ -602,13 +622,14 @@ export default function StoreProductModal({
 
               {/* Order via WhatsApp — all categories */}
               <button
-                onClick={() =>
+                onClick={() => {
+                  if (missingVariant()) return;
                   onOrder(product, quantity, {
                     date: bookingDate,
                     time: bookingTime,
-                    variants: selectedVariants,
-                  })
-                }
+                    variants: chosenVariants,
+                  });
+                }}
                 className="w-full flex items-center justify-center gap-3 bg-green-500 hover:bg-green-600 text-white py-4 rounded-2xl font-bold text-base transition-colors shadow-lg"
               >
                 <img src="/whatsapp.svg" className="w-6 h-6" alt="WA" />
