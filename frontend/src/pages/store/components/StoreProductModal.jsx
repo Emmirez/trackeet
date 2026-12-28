@@ -216,7 +216,12 @@ export default function StoreProductModal({
   const { enabled: payEnabled, openCheckout } = useCheckout();
 
   useEffect(() => {
-    setSelectedVariants({});
+    // Groups with only one option (e.g. one colour) are picked automatically
+    const auto = {};
+    (Array.isArray(product?.variants) ? product.variants : []).forEach((v) => {
+      if (v.options?.length === 1) auto[v.name] = v.options[0];
+    });
+    setSelectedVariants(auto);
     setQuantity(1);
     setBookingDate("");
     setBookingTime("");
@@ -292,23 +297,33 @@ export default function StoreProductModal({
   const showVariants =
     variantList.length > 0 && !NO_VARIANT_CATEGORIES.includes(category);
 
-  // "color" or "clothing size or color" for the hint text
-  const optionWords = variantList.map((v) => v.name.toLowerCase());
+  // One-option groups are chosen for the buyer
+  const autoPicked = Object.fromEntries(
+    variantList
+      .filter((v) => v.options?.length === 1)
+      .map((v) => [v.name, v.options[0]]),
+  );
+
+  // "color" or "clothing size or color" for the hint text (only real choices)
+  const optionWords = variantList
+    .filter((v) => v.options?.length > 1)
+    .map((v) => v.name.toLowerCase());
   const optionHint =
     optionWords.length > 1
       ? `${optionWords.slice(0, -1).join(", ")} or ${optionWords[optionWords.length - 1]}`
       : optionWords[0];
 
   // Only the options the buyer actually picked
-  const chosenVariants = Object.fromEntries(
-    Object.entries(selectedVariants).filter(([, v]) => v),
-  );
+  const chosenVariants = {
+    ...autoPicked,
+    ...Object.fromEntries(Object.entries(selectedVariants).filter(([, v]) => v)),
+  };
 
   // Stops the action and points the buyer to the missing choice
   const missingVariant = () => {
     if (!showVariants) return false;
     const missing = variantList.find(
-      (v) => v.options?.length && !selectedVariants[v.name],
+      (v) => v.options?.length > 1 && !selectedVariants[v.name],
     );
     if (!missing) return false;
     toast.error(`Please choose a ${missing.name}`);
@@ -573,7 +588,7 @@ export default function StoreProductModal({
                 </div>
               )}
 
-              {showVariants && (
+              {showVariants && optionWords.length > 0 && (
                 <p className="text-xs text-gray-400 px-1 -mt-1">
                   Want a different {optionHint}? Add this one to cart, then pick again.
                 </p>
@@ -616,7 +631,7 @@ export default function StoreProductModal({
                       { duration: 2500 },
                     );
                     if (showVariants) {
-                      setSelectedVariants({});
+                      setSelectedVariants(autoPicked);
                       setQuantity(1);
                     }
                   }}

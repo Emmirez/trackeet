@@ -63,7 +63,7 @@ const NO_OPTION_CATEGORIES = ["food", "beauty", "home_services", "freelance", "p
 // "color" or "clothing size and color" — from the product's own option groups
 const optionNames = (p) => {
   const names = (Array.isArray(p?.variants) ? p.variants : [])
-    .filter((v) => v.options?.length)
+    .filter((v) => v.options?.length > 1)
     .map((v) => v.name.toLowerCase());
   if (names.length === 0) return "options";
   if (names.length === 1) return names[0];
@@ -153,7 +153,7 @@ function StoreContent({
     const needsOptions =
       !NO_OPTION_CATEGORIES.includes(store.category) &&
       Array.isArray(product.variants) &&
-      product.variants.some((v) => v.options?.length) &&
+      product.variants.some((v) => v.options?.length > 1) &&
       !(booking.variants && Object.values(booking.variants).some(Boolean));
     if (needsOptions) {
       toast(`Choose your ${optionNames(product)} first`, { icon: "📏" });

@@ -28,13 +28,20 @@ export function CartProvider({ children, storeName, requireOptions = false }) {
   const lineOf = (i) => i.lineId || i._id;
 
   const addItem = (product, quantity = 1, variants = {}) => {
+    const groups = Array.isArray(product.variants) ? product.variants : [];
+
+    // One-option groups (e.g. a single colour) are filled in automatically
+    const auto = requireOptions
+      ? Object.fromEntries(
+          groups.filter((v) => v.options?.length === 1).map((v) => [v.name, v.options[0]]),
+        )
+      : {};
+    variants = { ...auto, ...variants };
     const vk = variantKey(variants);
 
-    // Product has sizes/colours but none chosen → open the product instead of adding
-    const hasOptions =
-      Array.isArray(product.variants) &&
-      product.variants.some((v) => v.options?.length);
-    if (requireOptions && hasOptions && !vk) {
+    // A real choice (2+ options) is missing → open the product instead of adding
+    const needsChoice = groups.some((v) => v.options?.length > 1 && !variants[v.name]);
+    if (requireOptions && needsChoice) {
       window.dispatchEvent(
         new CustomEvent("trackeet:choose-options", { detail: product }),
       );

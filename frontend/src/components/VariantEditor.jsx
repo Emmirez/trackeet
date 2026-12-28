@@ -4,9 +4,9 @@ import { Plus, X, Check } from "lucide-react";
 // Ready-made variant types per business category
 // Only things the customer chooses — fields already under "Details" are left out
 const PRESETS = {
-  fashion: ["Clothing Size", "Shoe Size", "Color", "Material"],
+  fashion: ["Clothing Size", "Shoe Size", "Color"],
   electronics: ["Storage", "Color", "RAM"],
-  furniture: ["Color", "Material", "Size"],
+  furniture: ["Color", "Size"],
   grocery: ["Weight", "Pack size"],
   printing: ["Size", "Paper type", "Finish"],
   general: ["Size", "Color"],

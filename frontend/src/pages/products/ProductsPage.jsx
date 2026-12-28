@@ -105,6 +105,12 @@ const CATEGORY_CONFIG = {
         type: "select",
         options: ["Men", "Women", "Kids", "Unisex"],
       },
+      {
+        key: "material",
+        label: "Material",
+        type: "text",
+        placeholder: "Cotton, Leather, Denim",
+      },
     ],
     toggles: [
       { key: "inStock", label: "In Stock", desc: "Item is available to order" },
@@ -440,6 +446,12 @@ const CATEGORY_CONFIG = {
         label: "Dimensions",
         type: "text",
         placeholder: "120cm x 80cm x 75cm",
+      },
+      {
+        key: "material",
+        label: "Material",
+        type: "text",
+        placeholder: "Oak wood, Leather, Fabric",
       },
       { key: "assembly", label: "Requires Assembly", type: "toggle" },
     ],
