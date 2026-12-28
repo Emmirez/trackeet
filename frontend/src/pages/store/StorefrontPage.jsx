@@ -268,28 +268,9 @@ function StoreContent({
     const productUrl = onTrackeet
       ? `${window.location.origin}/store/${store.storeName}/product/${product._id}`
       : `${window.location.origin}/product/${product._id}`;
-    const wasPrice =
-      product.comparePrice > product.price ? ` ~${fmtN(product.comparePrice)}~` : "";
-    const text =
-      `Check out *${product.name}* at ${store.name}! 🛍️\n` +
-      `💰 ${fmtN(product.price)}${wasPrice}\n\n` +
-      `🛒 Order here: ${productUrl}`;
+    // WhatsApp turns the link into a preview card (photo, name, price)
+    const text = `Check out *${product.name}* at ${store.name} 🛍️\n${productUrl}`;
 
-    // Best: share the actual photo with the text as its caption
-    try {
-      if (product.images?.[0] && navigator.canShare) {
-        const blob = await fetch(optimizeImg(product.images[0], 1000)).then((r) => r.blob());
-        const file = new File([blob], "product.jpg", { type: blob.type || "image/jpeg" });
-        if (navigator.canShare({ files: [file] })) {
-          await navigator.share({ files: [file], text, title: product.name });
-          return;
-        }
-      }
-    } catch (e) {
-      if (e?.name === "AbortError") return; // buyer closed the share sheet
-    }
-
-    // Fallback: text only
     if (navigator.share) {
       navigator.share({ title: product.name, text }).catch(() => {});
     } else {
