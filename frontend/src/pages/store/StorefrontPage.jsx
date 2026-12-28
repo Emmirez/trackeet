@@ -359,7 +359,9 @@ function StoreContent({
               {recentlyViewed.map((p) => (
                 <div
                   key={p._id}
-                  onClick={() => setRvProduct(p)}
+                   onClick={() =>
+                    setRvProduct(products.find((x) => x._id === p._id) || p)
+                  } 
                   className="flex-shrink-0 w-16 cursor-pointer"
                 >
                   <div className="w-16 h-16 rounded-xl overflow-hidden bg-gray-100">
