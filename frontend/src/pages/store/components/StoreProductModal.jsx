@@ -292,6 +292,13 @@ export default function StoreProductModal({
   const showVariants =
     variantList.length > 0 && !NO_VARIANT_CATEGORIES.includes(category);
 
+  // "color" or "clothing size or color" for the hint text
+  const optionWords = variantList.map((v) => v.name.toLowerCase());
+  const optionHint =
+    optionWords.length > 1
+      ? `${optionWords.slice(0, -1).join(", ")} or ${optionWords[optionWords.length - 1]}`
+      : optionWords[0];
+
   // Only the options the buyer actually picked
   const chosenVariants = Object.fromEntries(
     Object.entries(selectedVariants).filter(([, v]) => v),
@@ -568,7 +575,7 @@ export default function StoreProductModal({
 
               {showVariants && (
                 <p className="text-xs text-gray-400 px-1 -mt-1">
-                  Want different sizes? Add one to cart, then pick the next size.
+                  Want a different {optionHint}? Add this one to cart, then pick again.
                 </p>
               )}
 
@@ -604,7 +611,7 @@ export default function StoreProductModal({
                     const picked = Object.values(chosenVariants).join(" · ");
                     toast.success(
                       picked
-                        ? `Added ${quantity} × ${picked} 🛒 Pick another size to add more`
+                        ? `Added ${quantity} × ${picked} 🛒 Pick again to add another`
                         : `${product.name} added to cart! 🛒`,
                       { duration: 2500 },
                     );

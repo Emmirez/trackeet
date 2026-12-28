@@ -60,6 +60,16 @@ const fmtN = (n) => "₦" + (n || 0).toLocaleString("en-NG");
 // Categories where buyers don't pick size/colour
 const NO_OPTION_CATEGORIES = ["food", "beauty", "home_services", "freelance", "pos", "pharmacy"];
 
+// "color" or "clothing size and color" — from the product's own option groups
+const optionNames = (p) => {
+  const names = (Array.isArray(p?.variants) ? p.variants : [])
+    .filter((v) => v.options?.length)
+    .map((v) => v.name.toLowerCase());
+  if (names.length === 0) return "options";
+  if (names.length === 1) return names[0];
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+};
+
 const SERVICE_CATEGORIES = [
   "beauty",
   "home_services",
@@ -146,7 +156,7 @@ function StoreContent({
       product.variants.some((v) => v.options?.length) &&
       !(booking.variants && Object.values(booking.variants).some(Boolean));
     if (needsOptions) {
-      toast("Choose your size and colour first", { icon: "📏" });
+      toast(`Choose your ${optionNames(product)} first`, { icon: "📏" });
       setRvProduct(products.find((x) => x._id === product._id) || product);
       return;
     }
@@ -320,7 +330,7 @@ function StoreContent({
       const p = e.detail;
       setTimeout(() => {
         toast.dismiss(); // hide the theme's "Added to cart" toast
-        toast("Choose your size and colour first", { icon: "📏" });
+        toast(`Choose your ${optionNames(p)} first`, { icon: "📏" });
         setRvProduct(products.find((x) => x._id === p._id) || p);
       }, 0);
     };
