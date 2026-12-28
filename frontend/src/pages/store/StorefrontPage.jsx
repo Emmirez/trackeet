@@ -260,7 +260,14 @@ function StoreContent({
   };
 
   const handleProductShare = async (product) => {
-    const productUrl = `${window.location.origin}/store/${store.storeName}/product/${product._id}`;
+    // On the store's own domain: shop.example.com/product/123
+    // On Trackeet: gettrackeet.com/store/name/product/123
+    const host = window.location.hostname;
+    const onTrackeet =
+      /(^|\.)gettrackeet\.com$/.test(host) || host === "localhost" || host.endsWith(".vercel.app");
+    const productUrl = onTrackeet
+      ? `${window.location.origin}/store/${store.storeName}/product/${product._id}`
+      : `${window.location.origin}/product/${product._id}`;
     const wasPrice =
       product.comparePrice > product.price ? ` ~${fmtN(product.comparePrice)}~` : "";
     const text =
