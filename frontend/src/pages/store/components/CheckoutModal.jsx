@@ -20,6 +20,10 @@ const loadSaved = () => {
 const inputCls =
   "w-full text-sm border border-gray-200 rounded-2xl px-4 py-3 outline-none focus:border-purple-400";
 
+// Fit the visible screen on phones (dvh ignores the space under the browser bar)
+const MODAL_MAX_H =
+  typeof CSS !== "undefined" && CSS.supports?.("height", "100dvh") ? "90dvh" : "85vh";
+
 export default function CheckoutModal({ storeName, store, options, session, onClose }) {
   const saved = loadSaved();
   const { items, couponCode = null, couponDiscount = 0, fromCart = false } = session;
@@ -143,11 +147,12 @@ export default function CheckoutModal({ storeName, store, options, session, onCl
   return (
     <div className="fixed inset-0 bg-black/60 z-[70] flex items-end sm:items-center justify-center" onClick={onClose}>
       <div
-        className="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[92vh] overflow-y-auto"
+        className="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden"
+        style={{ maxHeight: MODAL_MAX_H }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
-        <div className="sticky top-0 bg-white z-10 flex items-center justify-between px-5 py-4 border-b border-gray-100">
+        {/* Header — stays fixed at the top */}
+        <div className="flex-shrink-0 bg-white flex items-center justify-between px-5 py-4 border-b border-gray-100">
           <div>
             <h2 className="text-lg font-black text-gray-800">Checkout</h2>
             <p className="text-xs text-gray-400">{store?.name}</p>
@@ -160,7 +165,7 @@ export default function CheckoutModal({ storeName, store, options, session, onCl
           </button>
         </div>
 
-        <div className="p-5 space-y-5">
+        <div className="flex-1 overflow-y-auto overscroll-contain p-5 space-y-5">
           {/* Items */}
           <div className="space-y-2">
             {items.map((i, idx) => (
@@ -190,8 +195,14 @@ export default function CheckoutModal({ storeName, store, options, session, onCl
           <div className="space-y-2">
             <p className="text-sm font-bold text-gray-700">Your details</p>
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Full name *" className={inputCls} />
-            <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="WhatsApp number * (e.g. 0803 123 4567)" inputMode="tel" className={inputCls} />
-            <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email * (Paystack sends your receipt here)" type="email" className={inputCls} />
+            <div>
+              <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="WhatsApp number *" inputMode="tel" className={inputCls} />
+              <p className="text-[11px] text-gray-400 mt-1 ml-2">e.g. 0803 123 4567 · for order updates</p>
+            </div>
+            <div>
+              <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email *" type="email" className={inputCls} />
+              <p className="text-[11px] text-gray-400 mt-1 ml-2">Paystack sends your receipt here</p>
+            </div>
           </div>
 
           {/* Method */}
@@ -280,7 +291,7 @@ export default function CheckoutModal({ storeName, store, options, session, onCl
                   <input
                     value={parkName}
                     onChange={(e) => setParkName(e.target.value)}
-                    placeholder="Park or terminal to collect from * (e.g. Jibowu park, Lagos)"
+                    placeholder="Park or terminal * (e.g. Jibowu, Lagos)"
                     className={inputCls}
                   />
                   <p className="text-xs text-gray-400 -mt-1">
