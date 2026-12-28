@@ -21,7 +21,8 @@ import toast from "react-hot-toast";
 import Navbar from "../landing/Navbar.jsx";
 import Footer from "../landing/Footer.jsx";
 import { useSearchParams } from "react-router-dom";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
+import GoogleButton from "../../components/auth/GoogleButton.jsx";
 import useAuthStore from "../../store/authStore.js";
 import api from "../../services/api.js";
 
@@ -132,6 +133,19 @@ export default function RegisterPage() {
   const [referralCode, setReferralCode] = useState(refCode);
   const [showReferralInput, setShowReferralInput] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
+
+  // Google sign up: holds the Google token + name while we ask for business details
+  const [google, setGoogle] = useState(() =>
+    location.state?.googleCredential
+      ? {
+          credential: location.state.googleCredential,
+          ...location.state.googleProfile,
+        }
+      : null,
+  );
+  const [gBusiness, setGBusiness] = useState("");
+  const [gPhone, setGPhone] = useState("");
 
   const {
     register,
@@ -188,6 +202,56 @@ export default function RegisterPage() {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleGoogle = async (credential, extra = {}) => {
+    setIsLoading(true);
+    try {
+      const res = await authAPI.google({
+        credential,
+        businessCategory: selectedCategory,
+        ref: refCode || referralCode || undefined,
+        ...extra,
+      });
+
+      // New user → show the short business form
+      if (res.data.needsProfile) {
+        setGoogle({ credential, ...res.data.profile });
+        return;
+      }
+
+      if (res.data.requires2FA) {
+        toast("This account uses 2FA. Please sign in.", { icon: "🔐" });
+        navigate("/login");
+        return;
+      }
+
+      const { token, user, isNew } = res.data;
+      api.defaults.headers.common["Authorization"] = `Bearer ${token}`;
+      useAuthStore.getState().setUser(user);
+      useAuthStore.getState().setToken(token);
+      toast.success(isNew ? "Welcome to Trackeet! 🎉" : "Welcome back!");
+      navigate("/dashboard");
+    } catch (err) {
+      const msg = err.response?.data?.message || "Google sign-up failed";
+      toast.error(msg);
+      if (err.response?.status === 401) setGoogle(null); // token expired
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const submitGoogle = (e) => {
+    e.preventDefault();
+    if (!google.firstName?.trim()) return toast.error("First name required");
+    if (!gBusiness.trim()) return toast.error("Business name required");
+    if (!gPhone.trim()) return toast.error("Phone required");
+    handleGoogle(google.credential, {
+      firstName: google.firstName,
+      lastName: google.lastName,
+      businessName: gBusiness,
+      phone: gPhone,
+    });
   };
 
   const handleResend = async () => {
@@ -425,6 +489,131 @@ export default function RegisterPage() {
                 </button>
               </div>
 
+              {google ? (
+                <form onSubmit={submitGoogle} className="space-y-4">
+                  <div className="flex items-center gap-3 p-3 rounded-xl border border-dark-200 dark:border-gray-700">
+                    <svg viewBox="0 0 48 48" className="w-6 h-6 flex-shrink-0">
+                      <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
+                      <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+                      <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+                      <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
+                    </svg>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs text-dark-400">Signing up with Google</p>
+                      <p className="text-sm font-semibold text-dark dark:text-white truncate">
+                        {google.email}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setGoogle(null)}
+                      className="text-xs text-primary font-semibold hover:underline flex-shrink-0"
+                    >
+                      Change
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    {[
+                      { n: "firstName", l: "First Name" },
+                      { n: "lastName", l: "Last Name" },
+                    ].map((f) => (
+                      <div key={f.n}>
+                        <label className="input-label">{f.l}</label>
+                        <div className="relative">
+                          <User
+                            size={15}
+                            className="absolute left-3 top-1/2 -translate-y-1/2 text-dark-400"
+                          />
+                          <input
+                            value={google[f.n] || ""}
+                            onChange={(e) =>
+                              setGoogle((g) => ({ ...g, [f.n]: e.target.value }))
+                            }
+                            className="input pl-9"
+                            placeholder={f.l}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div>
+                    <label className="input-label">Business Name</label>
+                    <div className="relative">
+                      <Building2
+                        size={15}
+                        className="absolute left-3 top-1/2 -translate-y-1/2 text-dark-400"
+                      />
+                      <input
+                        value={gBusiness}
+                        onChange={(e) => setGBusiness(e.target.value)}
+                        placeholder="e.g. Amaka Fashion Store"
+                        className="input pl-9"
+                        autoFocus
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="input-label">Phone Number</label>
+                    <div className="relative">
+                      <Phone
+                        size={15}
+                        className="absolute left-3 top-1/2 -translate-y-1/2 text-dark-400"
+                      />
+                      <input
+                        value={gPhone}
+                        onChange={(e) => setGPhone(e.target.value)}
+                        type="tel"
+                        placeholder="+234 800 000 0000"
+                        className="input pl-9"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setStep(1)}
+                      className="btn btn-ghost border border-dark-200 dark:border-gray-700 px-4"
+                    >
+                      <ArrowLeft size={16} />
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={isLoading}
+                      className="btn btn-primary flex-1"
+                    >
+                      {isLoading ? (
+                        <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                      ) : (
+                        <>
+                          <Store size={16} /> Create Account
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <>
+              <GoogleButton
+                text="signup_with"
+                onCredential={(c) => handleGoogle(c)}
+                disabled={isLoading}
+              />
+
+              <div className="relative my-5">
+                <div className="absolute inset-0 flex items-center">
+                  <div className="w-full border-t border-dark-200 dark:border-gray-700" />
+                </div>
+                <div className="relative flex justify-center">
+                  <span className="bg-white dark:bg-surface px-3 text-xs text-dark-400">
+                    or sign up with email
+                  </span>
+                </div>
+              </div>
+
               <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
                 <div className="grid grid-cols-2 gap-3">
                   {[
@@ -564,6 +753,8 @@ export default function RegisterPage() {
                   </button>
                 </div>
               </form>
+                </>
+              )}
 
               <p className="text-center text-sm text-dark-500 mt-4">
                 Already have an account?{" "}

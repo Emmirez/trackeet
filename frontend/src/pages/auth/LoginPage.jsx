@@ -9,6 +9,7 @@ import toast from "react-hot-toast";
 import Navbar from "../landing/Navbar.jsx";
 import Footer from "../landing/Footer.jsx";
 import api, { authAPI } from "../../services/api.js";
+import GoogleButton from "../../components/auth/GoogleButton.jsx";
 
 const schema = yup.object({
   email: yup.string().email().required(),
@@ -104,6 +105,47 @@ export default function LoginPage() {
         setShowResend(true);
         setUserEmail(data.email);
       }
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleGoogle = async (credential) => {
+    setIsLoading(true);
+    try {
+      const res = await authAPI.google({ credential, remember });
+
+      // No account with this Google email yet → finish sign up
+      if (res.data.needsProfile) {
+        toast("Let's finish setting up your account", { icon: "👋" });
+        navigate("/register", {
+          state: {
+            googleCredential: credential,
+            googleProfile: res.data.profile,
+          },
+        });
+        return;
+      }
+
+      if (res.data.requires2FA) {
+        setRequires2FA(true);
+        setUserId2FA(res.data.userId);
+        return;
+      }
+
+      const { token, user } = res.data;
+      setRememberMe(remember);
+      api.defaults.headers.common["Authorization"] = `Bearer ${token}`;
+      useAuthStore.getState().setUser(user);
+      useAuthStore.getState().setToken(token);
+      toast.success("Welcome back!");
+      navigate(
+        user?.role === "admin" || user?.role === "superadmin"
+          ? "/admin"
+          : "/dashboard",
+      );
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "Google sign-in failed");
     } finally {
       setIsLoading(false);
     }
@@ -335,7 +377,13 @@ export default function LoginPage() {
                   </div>
                 </div>
 
-                <p className="text-center text-sm text-dark-500 dark:text-gray-400">
+                <GoogleButton
+                  text="signin_with"
+                  onCredential={handleGoogle}
+                  disabled={isLoading}
+                />
+
+                <p className="text-center text-sm text-dark-500 dark:text-gray-400 mt-5">
                   Don't have an account?{" "}
                   <Link
                     to="/register"

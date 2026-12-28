@@ -15,6 +15,7 @@ import {
 import { protect } from "../middleware/auth.js";
 const r = express.Router();
 r.post("/register", register);
+router.post("/google", googleAuth);
 r.post("/login", login);
 r.get("/me", protect, getMe);
 r.post("/forgot-password", forgotPassword);

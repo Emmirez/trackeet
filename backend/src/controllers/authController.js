@@ -8,6 +8,7 @@ import { emitToUser } from "../config/socket.js";
 import speakeasy from "speakeasy";
 import QRCode from "qrcode";
 import Referral from "../models/Referral.js";
+import { OAuth2Client } from "google-auth-library";
 
 export const register = asyncHandler(async (req, res) => {
   const PlatformSettings = (await import("../models/PlatformSettings.js"))
@@ -75,158 +76,13 @@ export const register = asyncHandler(async (req, res) => {
     referralCode: crypto.randomBytes(4).toString("hex").toUpperCase(),
   });
 
-  // After creating user, check for referral code
-  if (ref) {
-    try {
-      const referrer = await User.findOne({ referralCode: String(ref).trim().toUpperCase() });
-      if (referrer && referrer._id.toString() !== user._id.toString()) {
-        const existingReferral = await Referral.findOne({ referred: user._id });
-        if (!existingReferral) {
-          await Referral.create({
-            referrer: referrer._id,
-            referred: user._id,
-          });
-          await User.findByIdAndUpdate(user._id, { referredBy: referrer._id });
-        }
-      }
-    } catch (e) {
-      console.error("Referral tracking failed:", e.message);
-    }
-  }
-
   // Mark user as verified since we removed email verification requirement
   user.isVerified = true;
   await user.save({ validateBeforeSave: false });
 
-  // Generate verification token
-  // const verificationToken = crypto.randomBytes(32).toString("hex");
-  // const verificationExpires = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
-
-  // user.verificationToken = verificationToken;
-  // user.verificationExpires = verificationExpires;
-  // await user.save({ validateBeforeSave: false });
-
-  // // Send verification email
-  // const verifyLink = `${(process.env.FRONTEND_URL || "http://localhost:3000").split(",")[0].trim()}/verify-email?token=${verificationToken}`;
-
-  // await Promise.race([
-  //   sendEmail({
-  //     to: user.email,
-  //     subject: "Verify your Trackeet account",
-  //     html: `
-  //   <div style="font-family:sans-serif;max-width:560px;margin:0 auto;">
-  //     <div style="background:linear-gradient(135deg,#7C3AED,#6366F1);padding:32px;border-radius:16px 16px 0 0;text-align:center;">
-  //       <h1 style="color:#fff;margin:0;font-size:24px;">TRACKEET</h1>
-  //       <p style="color:rgba(255,255,255,0.8);margin:4px 0 0;font-size:13px;">Smart Invoice Management</p>
-  //     </div>
-  //     <div style="background:#fff;padding:32px;border-radius:0 0 16px 16px;box-shadow:0 4px 24px rgba(0,0,0,0.08);">
-  //       <h2 style="color:#0f172a;margin:0 0 8px;">Verify your email 📧</h2>
-  //       <p style="color:#64748b;line-height:1.6;">
-  //         Hi <strong style="color:#0f172a;">${user.firstName}</strong>, welcome to Trackeet!
-  //         Please verify your email address to activate your account.
-  //       </p>
-  //       <div style="text-align:center;margin:28px 0;">
-  //         <a href="${verifyLink}"
-  //            style="background:#7C3AED;color:#fff;text-decoration:none;padding:14px 32px;border-radius:12px;font-size:16px;font-weight:700;display:inline-block;">
-  //           Verify My Email →
-  //         </a>
-  //       </div>
-  //       <p style="color:#94a3b8;font-size:12px;text-align:center;">
-  //         Or copy this link:<br/>
-  //         <a href="${verifyLink}" style="color:#7C3AED;word-break:break-all;font-size:11px;">${verifyLink}</a>
-  //       </p>
-  //       <div style="background:#fef3c7;border-radius:8px;padding:12px;margin-top:20px;">
-  //         <p style="margin:0;color:#92400e;font-size:12px;">
-  //           ⚠️ This link expires in <strong>24 hours</strong>.<br/>
-  //           📬 Can't find the email? Check your <strong>spam/junk folder</strong> and mark as "Not Spam".
-  //         </p>
-  //       </div>
-  //     </div>
-  //     <p style="text-align:center;color:#94a3b8;font-size:11px;margin-top:16px;">
-  //       © 2026 Trackeet · gettrackeet.com · If you didn't create this account, ignore this email.
-  //     </p>
-  //   </div>
-  // `,
-  //   }),
-  //   new Promise((_, reject) =>
-  //     setTimeout(() => reject(new Error("Email timeout")), 5000),
-  //   ),
-  // ]).catch((err) => console.error("Verification email failed:", err.message));
-
-  // Send welcome email non-blocking
-
-  sendEmail({
-    to: user.email,
-    subject: "Welcome to Trackeet! 🎉",
-    html: `
-    <div style="font-family:sans-serif;max-width:560px;margin:0 auto;">
-      <div style="background:linear-gradient(135deg,#7C3AED,#6366F1);padding:32px;border-radius:16px 16px 0 0;text-align:center;">
-        <h1 style="color:#fff;margin:0;font-size:24px;">TRACKEET</h1>
-        <p style="color:rgba(255,255,255,0.8);margin:4px 0 0;font-size:13px;">Smart Invoicing & WhatsApp Commerce</p>
-      </div>
-      <div style="background:#fff;padding:32px;border-radius:0 0 16px 16px;box-shadow:0 4px 24px rgba(0,0,0,0.08);">
-        <h2 style="color:#0f172a;margin:0 0 8px;">Welcome aboard, ${user.firstName}! 🚀</h2>
-        <p style="color:#64748b;line-height:1.6;">
-          Your Trackeet account is ready. Here's what you can do right now:
-        </p>
-        <div style="margin:20px 0;">
-          <div style="display:flex;align-items:center;margin-bottom:12px;">
-            <span style="font-size:20px;margin-right:12px;">📄</span>
-            <p style="margin:0;color:#0f172a;font-size:14px;"><strong>Create invoices</strong> — professional PDFs in seconds</p>
-          </div>
-          <div style="display:flex;align-items:center;margin-bottom:12px;">
-            <span style="font-size:20px;margin-right:12px;">💬</span>
-            <p style="margin:0;color:#0f172a;font-size:14px;"><strong>Connect WhatsApp</strong> — auto-send invoices & receipts</p>
-          </div>
-          <div style="display:flex;align-items:center;margin-bottom:12px;">
-            <span style="font-size:20px;margin-right:12px;">🛍️</span>
-            <p style="margin:0;color:#0f172a;font-size:14px;"><strong>Launch your store</strong> — free storefront at gettrackeet.com/store/${user.storeName}</p>
-          </div>
-          <div style="display:flex;align-items:center;">
-            <span style="font-size:20px;margin-right:12px;">💰</span>
-            <p style="margin:0;color:#0f172a;font-size:14px;"><strong>Track payments</strong> — know who paid and who owes you</p>
-          </div>
-        </div>
-        <div style="text-align:center;margin:28px 0;">
-          <a href="https://gettrackeet.com/dashboard"
-             style="background:#7C3AED;color:#fff;text-decoration:none;padding:14px 32px;border-radius:12px;font-size:16px;font-weight:700;display:inline-block;">
-            Go to Dashboard →
-          </a>
-        </div>
-        <div style="background:#f0fdf4;border-radius:8px;padding:12px;margin-top:20px;border:1px solid #bbf7d0;">
-          <p style="margin:0;color:#166534;font-size:12px;">
-            🎁 <strong>Free plan includes:</strong> 5 invoices/month, free online store, WhatsApp automation & more.
-          </p>
-        </div>
-      </div>
-      <p style="text-align:center;color:#94a3b8;font-size:11px;margin-top:16px;">
-        © 2026 Trackeet · gettrackeet.com · Need help? Email us at hello@gettrackeet.com
-      </p>
-    </div>
-    `,
-  }).catch((err) => console.error("Welcome email failed:", err.message));
+  await afterSignup(user, ref);
 
   const token = generateToken(user._id);
-
-  // Notify admins
-  try {
-    const admins = await User.find({
-      role: { $in: ["admin", "superadmin"] },
-    }).select("_id");
-    for (const admin of admins) {
-      const notif = await Notification.create({
-        user: admin._id,
-        type: "registration",
-        title: "New User Registered",
-        message: `${firstName} ${lastName} just created a free account.`,
-        link: "/admin/users",
-        meta: { userId: user._id, email, businessName },
-      });
-      emitToUser(admin._id.toString(), "notification", notif);
-    }
-  } catch (e) {
-    /* non-blocking */
-  }
 
   res.status(201).json({
     success: true,
@@ -525,5 +381,244 @@ export const validate2FA = asyncHandler(async (req, res) => {
       businessLogo: user.businessLogo,
       twoFactorEnabled: user.twoFactorEnabled,
     },
+  });
+});
+
+// ── Shared: things to do after any new signup (email or Google) ──
+const afterSignup = async (user, ref) => {
+  // Referral tracking
+  if (ref) {
+    try {
+      const referrer = await User.findOne({
+        referralCode: String(ref).trim().toUpperCase(),
+      });
+      if (referrer && referrer._id.toString() !== user._id.toString()) {
+        const existingReferral = await Referral.findOne({ referred: user._id });
+        if (!existingReferral) {
+          await Referral.create({ referrer: referrer._id, referred: user._id });
+          await User.findByIdAndUpdate(user._id, { referredBy: referrer._id });
+        }
+      }
+    } catch (e) {
+      console.error("Referral tracking failed:", e.message);
+    }
+  }
+
+  // Welcome email (non-blocking)
+  sendEmail({
+    to: user.email,
+    subject: "Welcome to Trackeet! 🎉",
+    html: `
+    <div style="font-family:sans-serif;max-width:560px;margin:0 auto;">
+      <div style="background:linear-gradient(135deg,#7C3AED,#6366F1);padding:32px;border-radius:16px 16px 0 0;text-align:center;">
+        <h1 style="color:#fff;margin:0;font-size:24px;">TRACKEET</h1>
+        <p style="color:rgba(255,255,255,0.8);margin:4px 0 0;font-size:13px;">Smart Invoicing & WhatsApp Commerce</p>
+      </div>
+      <div style="background:#fff;padding:32px;border-radius:0 0 16px 16px;box-shadow:0 4px 24px rgba(0,0,0,0.08);">
+        <h2 style="color:#0f172a;margin:0 0 8px;">Welcome aboard, ${user.firstName}! 🚀</h2>
+        <p style="color:#64748b;line-height:1.6;">
+          Your Trackeet account is ready. Here's what you can do right now:
+        </p>
+        <div style="margin:20px 0;">
+          <div style="display:flex;align-items:center;margin-bottom:12px;">
+            <span style="font-size:20px;margin-right:12px;">📄</span>
+            <p style="margin:0;color:#0f172a;font-size:14px;"><strong>Create invoices</strong> — professional PDFs in seconds</p>
+          </div>
+          <div style="display:flex;align-items:center;margin-bottom:12px;">
+            <span style="font-size:20px;margin-right:12px;">💬</span>
+            <p style="margin:0;color:#0f172a;font-size:14px;"><strong>Connect WhatsApp</strong> — auto-send invoices & receipts</p>
+          </div>
+          <div style="display:flex;align-items:center;margin-bottom:12px;">
+            <span style="font-size:20px;margin-right:12px;">🛍️</span>
+            <p style="margin:0;color:#0f172a;font-size:14px;"><strong>Launch your store</strong> — free storefront at gettrackeet.com/store/${user.storeName}</p>
+          </div>
+          <div style="display:flex;align-items:center;">
+            <span style="font-size:20px;margin-right:12px;">💰</span>
+            <p style="margin:0;color:#0f172a;font-size:14px;"><strong>Track payments</strong> — know who paid and who owes you</p>
+          </div>
+        </div>
+        <div style="text-align:center;margin:28px 0;">
+          <a href="https://gettrackeet.com/dashboard"
+             style="background:#7C3AED;color:#fff;text-decoration:none;padding:14px 32px;border-radius:12px;font-size:16px;font-weight:700;display:inline-block;">
+            Go to Dashboard →
+          </a>
+        </div>
+        <div style="background:#f0fdf4;border-radius:8px;padding:12px;margin-top:20px;border:1px solid #bbf7d0;">
+          <p style="margin:0;color:#166534;font-size:12px;">
+            🎁 <strong>Free plan includes:</strong> 5 invoices/month, free online store, WhatsApp automation & more.
+          </p>
+        </div>
+      </div>
+      <p style="text-align:center;color:#94a3b8;font-size:11px;margin-top:16px;">
+        © 2026 Trackeet · gettrackeet.com · Need help? Email us at hello@gettrackeet.com
+      </p>
+    </div>
+    `,
+  }).catch((err) => console.error("Welcome email failed:", err.message));
+
+  // Notify admins
+  try {
+    const admins = await User.find({
+      role: { $in: ["admin", "superadmin"] },
+    }).select("_id");
+    for (const admin of admins) {
+      const notif = await Notification.create({
+        user: admin._id,
+        type: "registration",
+        title: "New User Registered",
+        message: `${user.firstName} ${user.lastName} just created a free account.`,
+        link: "/admin/users",
+        meta: { userId: user._id, email: user.email, businessName: user.businessName },
+      });
+      emitToUser(admin._id.toString(), "notification", notif);
+    }
+  } catch (e) {
+    /* non-blocking */
+  }
+};
+
+// ── Google sign in / sign up ──
+const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const toIntlPhone = (p) => {
+  if (!p) return null;
+  let digits = String(p).replace(/\D/g, "");
+  if (digits.startsWith("0")) digits = "234" + digits.slice(1);
+  return "+" + digits;
+};
+const authUserPayload = (user) => ({
+  _id: user._id,
+  firstName: user.firstName,
+  lastName: user.lastName,
+  email: user.email,
+  phone: user.phone,
+  plan: user.plan,
+  role: user.role,
+  businessName: user.businessName,
+  businessLogo: user.businessLogo,
+  businessAddress: user.businessAddress,
+  businessCategory: user.businessCategory,
+  storeName: user.storeName,
+  storeActive: user.storeActive,
+  invoicePrefix: user.invoicePrefix,
+  invoiceTemplate: user.invoiceTemplate,
+  twoFactorEnabled: user.twoFactorEnabled,
+  notificationPrefs: user.notificationPrefs,
+});
+
+export const googleAuth = asyncHandler(async (req, res) => {
+  const { credential, businessName, businessCategory, phone, ref, remember } =
+    req.body;
+  if (!process.env.GOOGLE_CLIENT_ID)
+    throw new AppError("Google sign-in is not available right now", 500);
+  if (!credential) throw new AppError("Google sign-in failed", 400);
+
+  // 1. Check the Google token is real and meant for Trackeet
+  let g;
+  try {
+    const ticket = await googleClient.verifyIdToken({
+      idToken: credential,
+      audience: process.env.GOOGLE_CLIENT_ID,
+    });
+    g = ticket.getPayload();
+  } catch {
+    throw new AppError("Google sign-in expired. Please try again.", 401);
+  }
+  if (!g?.email || !g.email_verified)
+    throw new AppError("Your Google email is not verified", 400);
+
+  const email = g.email.toLowerCase();
+  let user = await User.findOne({
+    email: new RegExp(`^${escapeRe(email)}$`, "i"),
+  });
+
+  // 2. Existing account → sign in
+  if (user) {
+    if (user.status === "suspended")
+      throw new AppError("Account suspended. Contact support.", 403);
+    if (!user.isVerified) {
+      user.isVerified = true;
+      await user.save({ validateBeforeSave: false });
+    }
+    if (user.twoFactorEnabled) {
+      return res.json({
+        success: true,
+        requires2FA: true,
+        userId: user._id,
+        message: "Enter your 2FA code to continue",
+      });
+    }
+    const token = generateToken(user._id, remember !== false);
+    return res.json({ success: true, token, user: authUserPayload(user) });
+  }
+
+  // 3. New account
+  const PlatformSettings = (await import("../models/PlatformSettings.js"))
+    .default;
+  const platformSettings = await PlatformSettings.findOne();
+  if (platformSettings && !platformSettings.allowRegistrations) {
+    throw new AppError(
+      "New registrations are currently disabled. Please try again later.",
+      403,
+    );
+  }
+
+  // Ask the frontend for business name + phone first
+  if (!businessName?.trim() || !phone?.trim()) {
+    return res.json({
+      success: true,
+      needsProfile: true,
+      profile: {
+        firstName: g.given_name || g.name?.split(" ")[0] || "",
+        lastName: g.family_name || "",
+        email,
+      },
+    });
+  }
+
+  const normalizedPhone = toIntlPhone(phone);
+  if (normalizedPhone && (await User.findOne({ phone: normalizedPhone })))
+    throw new AppError("Phone number already registered", 400);
+
+  const storeName = businessName
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "")
+    .slice(0, 30);
+  if (!storeName) throw new AppError("Please enter a valid business name", 400);
+  if (await User.findOne({ storeName })) {
+    throw new AppError(
+      `Business name "${businessName}" is already taken. Try adding something unique like your city or a number — e.g. "${storeName}ng", "${storeName}store" or "${storeName}${Math.floor(Math.random() * 99 + 1)}".`,
+      400,
+    );
+  }
+
+  const firstName =
+    req.body.firstName?.trim() || g.given_name || g.name?.split(" ")[0] || "User";
+  const lastName = req.body.lastName?.trim() || g.family_name || firstName;
+
+  user = await User.create({
+    firstName,
+    lastName,
+    email,
+    phone: normalizedPhone || phone,
+    // Random password: they can set their own later with "Forgot password"
+    password: crypto.randomBytes(24).toString("hex"),
+    businessName: businessName.trim(),
+    businessCategory: businessCategory || "general",
+    storeName,
+    referralCode: crypto.randomBytes(4).toString("hex").toUpperCase(),
+  });
+  user.isVerified = true;
+  await user.save({ validateBeforeSave: false });
+
+  await afterSignup(user, ref);
+
+  const token = generateToken(user._id, remember !== false);
+  res.status(201).json({
+    success: true,
+    isNew: true,
+    message: "Account created successfully! Welcome to Trackeet.",
+    token,
+    user: authUserPayload(user),
   });
 });
