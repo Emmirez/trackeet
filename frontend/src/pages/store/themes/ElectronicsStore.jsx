@@ -15,6 +15,7 @@ import useLoadMore from "../../../hooks/useLoadMore.js";
 import { useCart } from "../../../context/CartContext.jsx";
 import toast from "react-hot-toast";
 import { matchesSearch } from "../../../utils/storeSearch.js";
+import StoreSearchBox from "../components/StoreSearchBox.jsx";
 
 const fmtN = (n) => "₦" + (n || 0).toLocaleString("en-NG");
 
@@ -84,18 +85,18 @@ export default function ElectronicsStore({
         onShare={handleShare}
         headerBg="bg-gradient-to-br from-slate-900 via-blue-900 to-indigo-900"
       >
-        <div className="relative">
-          <Search
-            size={16}
-            className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
-          />
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search phones, laptops, gadgets..."
-            className="w-full bg-white/10 text-white pl-11 pr-4 py-3 rounded-2xl text-sm font-medium outline-none placeholder:text-gray-400 border border-white/20"
-          />
-        </div>
+        <StoreSearchBox
+          dark
+          value={search}
+          onChange={setSearch}
+          products={products}
+          placeholder="Search phones, laptops, gadgets..."
+          accent={store?.primaryColor || "#3b82f6"}
+          onSelect={(p) => {
+            setSelectedProduct(p);
+            handleProductView(p);
+          }}
+        />
       </StoreHeader>
 
       <div className="max-w-lg mx-auto px-4 pb-8">

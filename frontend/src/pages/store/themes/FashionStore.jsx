@@ -8,6 +8,7 @@ import useLoadMore from "../../../hooks/useLoadMore.js";
 import { useCart } from "../../../context/CartContext.jsx";
 import toast from "react-hot-toast";
 import { matchesSearch } from "../../../utils/storeSearch.js";
+import StoreSearchBox from "../components/StoreSearchBox.jsx";
 
 const fmtN = (n) => "₦" + (n || 0).toLocaleString("en-NG");
 const GENDER_FILTERS = ["All", "Men", "Women", "Kids", "Unisex"];
@@ -74,18 +75,17 @@ export default function FashionStore({
         onShare={handleShare}
         headerBg="bg-gradient-to-br from-rose-500 via-pink-500 to-purple-600"
       >
-        <div className="relative">
-          <Search
-            size={16}
-            className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
-          />
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={`Search ${store?.name}...`}
-            className="w-full bg-white text-gray-800 pl-11 pr-4 py-3 rounded-2xl text-sm font-medium shadow-lg outline-none placeholder:text-gray-400"
-          />
-        </div>
+        <StoreSearchBox
+          value={search}
+          onChange={setSearch}
+          products={products}
+          placeholder={`Search ${store?.name}...`}
+          accent={store?.primaryColor || "#f43f5e"}
+          onSelect={(p) => {
+            setSelectedProduct(p);
+            handleProductView?.(p);
+          }}
+        />
       </StoreHeader>
 
       <div className="max-w-lg mx-auto px-4 pb-8">
@@ -360,7 +360,9 @@ export default function FashionStore({
                       </div>
                     )}
                   {p.attributes?.size && (
-                    <div className="absolute bottom-2 left-2 right-2 flex gap-1 flex-wrap">
+                    <div
+                      className={`absolute left-2 right-2 flex gap-1 flex-wrap ${p.inStock && p.stockCount !== null && p.stockCount <= 5 && p.stockCount > 0 ? "bottom-8" : "bottom-2"}`}
+                    >
                       {String(p.attributes.size)
                         .split(",")
                         .slice(0, 3)

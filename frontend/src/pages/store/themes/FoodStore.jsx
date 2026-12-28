@@ -16,6 +16,7 @@ import useLoadMore from "../../../hooks/useLoadMore.js";
 import { useCart } from "../../../context/CartContext.jsx";
 import toast from "react-hot-toast";
 import { matchesSearch } from "../../../utils/storeSearch.js";
+import StoreSearchBox from "../components/StoreSearchBox.jsx";
 
 const fmtN = (n) => "₦" + (n || 0).toLocaleString("en-NG");
 
@@ -76,18 +77,17 @@ export default function FoodStore({
         onShare={handleShare}
         headerBg="bg-gradient-to-br from-orange-500 via-amber-500 to-yellow-500"
       >
-        <div className="relative">
-          <Search
-            size={16}
-            className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
-          />
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search menu..."
-            className="w-full bg-white text-gray-800 pl-11 pr-4 py-3 rounded-2xl text-sm font-medium shadow-lg outline-none placeholder:text-gray-400"
-          />
-        </div>
+        <StoreSearchBox
+          value={search}
+          onChange={setSearch}
+          products={products}
+          placeholder="Search menu..."
+          accent={store?.primaryColor || "#f97316"}
+          onSelect={(p) => {
+            setSelectedProduct(p);
+            handleProductView?.(p);
+          }}
+        />
       </StoreHeader>
 
       <div className="max-w-lg mx-auto px-4 pb-8">

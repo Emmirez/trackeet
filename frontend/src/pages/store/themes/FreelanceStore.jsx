@@ -14,6 +14,7 @@ import StoreProductModal from "../components/StoreProductModal.jsx";
 import LoadMoreButton from "../components/LoadMoreButton.jsx";
 import useLoadMore from "../../../hooks/useLoadMore.js";
 import { matchesSearch } from "../../../utils/storeSearch.js";
+import StoreSearchBox from "../components/StoreSearchBox.jsx";
 
 const fmtN = (n) => "₦" + (n || 0).toLocaleString("en-NG");
 const PACKAGE_COLORS = {
@@ -57,11 +58,7 @@ export default function FreelanceStore({
   );
 
   const filtered = products.filter((p) => {
-    const matchSearch =
-      !search ||
-      p.name.toLowerCase().includes(search.toLowerCase()) ||
-      p.description?.toLowerCase().includes(search.toLowerCase()) ||
-      p.tags?.some((t) => t.toLowerCase().includes(search.toLowerCase()));
+    const matchSearch = matchesSearch(p, search);
     const matchCategory = !activeCategory || p.category === activeCategory;
     return matchSearch && matchCategory;
   });
@@ -84,18 +81,17 @@ export default function FreelanceStore({
         onShare={handleShare}
         headerBg="bg-gradient-to-br from-indigo-600 via-violet-600 to-purple-700"
       >
-        <div className="relative">
-          <Search
-            size={16}
-            className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
-          />
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search services & packages..."
-            className="w-full bg-white text-gray-800 pl-11 pr-4 py-3 rounded-2xl text-sm font-medium shadow-lg outline-none placeholder:text-gray-400"
-          />
-        </div>
+        <StoreSearchBox
+          value={search}
+          onChange={setSearch}
+          products={products}
+          placeholder="Search services & packages..."
+          accent={store?.primaryColor || "#4f46e5"}
+          onSelect={(p) => {
+            setSelectedProduct(p);
+            handleProductView(p);
+          }}
+        />
       </StoreHeader>
 
       <div className="max-w-lg mx-auto px-4 pb-8">
