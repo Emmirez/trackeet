@@ -992,7 +992,7 @@ export default function ProductsPage() {
             </button>
 
             <a
-              href={`/store/${storeName}`}
+              href={storeUrl}
               target="_blank"
               rel="noreferrer"
               className="btn btn-primary btn-sm flex-1 justify-center"

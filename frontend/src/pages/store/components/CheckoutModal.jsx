@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { X, MapPin, Truck, Bus, Store as StoreIcon, Lock, Loader2 } from "lucide-react";
+import { X, MapPin, Truck, Bus, Store as StoreIcon, Lock, Loader2, ShieldCheck } from "lucide-react";
 import toast from "react-hot-toast";
 import { checkoutAPI } from "../../../services/api.js";
 import RoundedSelect from "../../../components/RoundedSelect.jsx";
@@ -369,9 +369,13 @@ export default function CheckoutModal({ storeName, store, options, session, onCl
             {paying ? <Loader2 size={18} className="animate-spin" /> : <Lock size={16} />}
             {paying ? "Opening Paystack..." : `Pay ${fmtN(total)}`}
           </button>
-          <p className="text-[11px] text-gray-400 text-center">
-            Secure payment by Paystack · Card, bank transfer or USSD
-          </p>
+          <div className="flex items-center justify-center gap-1.5 text-[11px] text-gray-500">
+            <ShieldCheck size={14} className="text-green-600 flex-shrink-0" />
+            <span>Secure payment by</span>
+            <img src="/paystack-icon.png" alt="" className="h-3.5 w-auto flex-shrink-0" />
+            <b className="text-gray-700">Paystack</b>
+            <span className="hidden sm:inline">· Card, bank transfer or USSD</span>
+          </div>
         </div>
       </div>
     </div>

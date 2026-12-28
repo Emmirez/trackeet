@@ -7,6 +7,7 @@ import {
   Tag,
   CheckCircle,
   AlertCircle,
+  ShieldCheck
 } from "lucide-react";
 import { useCart } from "../../../context/CartContext.jsx";
 import { useCheckout } from "./CheckoutContext.jsx";
@@ -297,6 +298,15 @@ export default function CartDrawer({
               >
                 💳 Pay online — {fmtN(finalTotal)} + delivery
               </button>
+            )}
+
+            {payEnabled && (
+              <div className="flex items-center justify-center gap-1.5 text-[11px] text-gray-500 -mt-1">
+                <ShieldCheck size={14} className="text-green-600 flex-shrink-0" />
+                <span>Secure payment by</span>
+                <img src="/paystack-icon.png" alt="" className="h-3.5 w-auto flex-shrink-0" />
+                <b className="text-gray-700">Paystack</b>
+              </div>
             )}
 
             <button

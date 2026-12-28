@@ -11,7 +11,7 @@ const TICKER = [
   { icon: Landmark, text: "Bank transfer" },
   { icon: Smartphone, text: "USSD" },
   { icon: Truck, text: "Delivery or free pickup" },
-  { icon: ShieldCheck, text: "Secured by Paystack" },
+  { icon: ShieldCheck, img: "/paystack-icon.png", text: "Secured by Paystack" },
 ];
 
 function PayTicker() {
@@ -31,13 +31,17 @@ function PayTicker() {
       <div className="pointer-events-none absolute inset-y-0 right-0 w-12 bg-gradient-to-l from-[#F0FDF4] to-transparent z-10" />
 
       <div className="pay-ticker-track flex w-max items-center py-2">
-        {track.map(({ icon: Icon, text }, i) => (
+        {track.map(({ icon: Icon, img, text }, i) => (
           <span
             key={i}
             className="flex items-center gap-2 whitespace-nowrap text-[12px] sm:text-[13px] font-semibold text-emerald-900"
           >
             <span className="w-6 h-6 rounded-full bg-white shadow-sm ring-1 ring-emerald-100 flex items-center justify-center">
-              <Icon size={13} className="text-emerald-600" />
+              {img ? (
+                <img src={img} alt="" className="w-3.5 h-3.5 object-contain" />
+              ) : (
+                <Icon size={13} className="text-emerald-600" />
+              )}
             </span>
             {text}
             <span className="mx-6 w-1.5 h-1.5 rounded-full bg-emerald-300" />
@@ -81,7 +85,9 @@ export function CheckoutProvider({ storeName, store, children }) {
       {enabled && (
         <div className="w-full bg-white border-t border-gray-100 py-4 px-4 flex flex-col items-center gap-2 text-gray-500">
           <div className="flex items-center gap-1.5 text-xs font-semibold">
-            <Lock size={13} className="text-green-600" /> Secured by Paystack
+            <ShieldCheck size={14} className="text-green-600" /> Secured by
+            <img src="/paystack-icon.png" alt="" className="h-3.5 w-auto" />
+            <b className="text-gray-700">Paystack</b>
           </div>
           <div className="flex items-center gap-4 text-[11px]">
             <span className="flex items-center gap-1"><CreditCard size={14} /> Card</span>
