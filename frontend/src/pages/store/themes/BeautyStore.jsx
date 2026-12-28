@@ -12,6 +12,7 @@ import StoreHeader from "../components/StoreHeader.jsx";
 import StoreProductModal from "../components/StoreProductModal.jsx";
 import LoadMoreButton from "../components/LoadMoreButton.jsx";
 import useLoadMore from "../../../hooks/useLoadMore.js";
+import { matchesSearch } from "../../../utils/storeSearch.js";
 
 const fmtN = (n) => "₦" + (n || 0).toLocaleString("en-NG");
 
@@ -40,11 +41,7 @@ export default function BeautyStore({
   );
 
   const filtered = products.filter((p) => {
-    const matchSearch =
-      !search ||
-      p.name.toLowerCase().includes(search.toLowerCase()) ||
-      p.description?.toLowerCase().includes(search.toLowerCase()) ||
-      p.tags?.some((t) => t.toLowerCase().includes(search.toLowerCase()));
+    const matchSearch = matchesSearch(p, search);
     const matchCategory = !activeCategory || p.category === activeCategory;
     const matchTab =
       activeTab === "all"

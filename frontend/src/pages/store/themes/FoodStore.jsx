@@ -7,6 +7,7 @@ import {
   Clock,
   Flame,
   Star,
+  Heart,
 } from "lucide-react";
 import StoreHeader from "../components/StoreHeader.jsx";
 import StoreProductModal from "../components/StoreProductModal.jsx";
@@ -14,6 +15,7 @@ import LoadMoreButton from "../components/LoadMoreButton.jsx";
 import useLoadMore from "../../../hooks/useLoadMore.js";
 import { useCart } from "../../../context/CartContext.jsx";
 import toast from "react-hot-toast";
+import { matchesSearch } from "../../../utils/storeSearch.js";
 
 const fmtN = (n) => "₦" + (n || 0).toLocaleString("en-NG");
 
@@ -32,7 +34,6 @@ export default function FoodStore({
   isWishlisted,
   storeName,
   defaultProduct,
-  Heart,
 }) {
   const [search, setSearch] = useState("");
   const [activeCategory, setActiveCategory] = useState("");
@@ -43,11 +44,7 @@ export default function FoodStore({
   const { addItem } = useCart();
 
   const filtered = products.filter((p) => {
-    const matchSearch =
-      !search ||
-      p.name.toLowerCase().includes(search.toLowerCase()) ||
-      p.description?.toLowerCase().includes(search.toLowerCase()) ||
-      p.tags?.some((t) => t.toLowerCase().includes(search.toLowerCase()));
+    const matchSearch = matchesSearch(p, search);
     const matchCategory = !activeCategory || p.category === activeCategory;
     return matchSearch && matchCategory;
   });

@@ -13,6 +13,7 @@ import StoreHeader from "../components/StoreHeader.jsx";
 import StoreProductModal from "../components/StoreProductModal.jsx";
 import LoadMoreButton from "../components/LoadMoreButton.jsx";
 import useLoadMore from "../../../hooks/useLoadMore.js";
+import { matchesSearch } from "../../../utils/storeSearch.js";
 
 const fmtN = (n) => "₦" + (n || 0).toLocaleString("en-NG");
 const PACKAGE_COLORS = {
@@ -124,16 +125,24 @@ export default function FreelanceStore({
               <p className="text-xs text-gray-500">
                 Professional · Available for projects
               </p>
-              <div className="flex items-center gap-1 mt-1">
-                {[1, 2, 3, 4, 5].map((i) => (
-                  <Star
-                    key={i}
-                    size={10}
-                    className="text-yellow-400 fill-yellow-400"
-                  />
-                ))}
-                <span className="text-[10px] text-gray-400 ml-1">5.0</span>
-              </div>
+              {store?.stats?.rating && (
+                <div className="flex items-center gap-1 mt-1">
+                  {[1, 2, 3, 4, 5].map((i) => (
+                    <Star
+                      key={i}
+                      size={10}
+                      className={
+                        i <= Math.round(Number(store.stats.rating))
+                          ? "text-yellow-400 fill-yellow-400"
+                          : "text-gray-300"
+                      }
+                    />
+                  ))}
+                  <span className="text-[10px] text-gray-400 ml-1">
+                    {store.stats.rating} ({store.stats.totalReviews})
+                  </span>
+                </div>
+              )}
             </div>
           </div>
         </div>

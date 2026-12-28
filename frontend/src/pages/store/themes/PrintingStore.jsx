@@ -5,6 +5,7 @@ import StoreHeader from "../components/StoreHeader.jsx";
 import StoreProductModal from "../components/StoreProductModal.jsx";
 import LoadMoreButton from "../components/LoadMoreButton.jsx";
 import useLoadMore from "../../../hooks/useLoadMore.js";
+import { matchesSearch } from "../../../utils/storeSearch.js";
 
 const fmtN = (n) => "₦" + (n || 0).toLocaleString("en-NG");
 
@@ -31,11 +32,7 @@ export default function PrintingStore({
   );
 
   const filtered = products.filter((p) => {
-    const matchSearch =
-      !search ||
-      p.name.toLowerCase().includes(search.toLowerCase()) ||
-      p.description?.toLowerCase().includes(search.toLowerCase()) ||
-      p.tags?.some((t) => t.toLowerCase().includes(search.toLowerCase()));
+    const matchSearch = matchesSearch(p, search);
     const matchCategory = !activeCategory || p.category === activeCategory;
     return matchSearch && matchCategory;
   });
@@ -201,19 +198,21 @@ export default function PrintingStore({
                     <p className="text-sm font-black text-red-600">
                       {fmtN(p.price)}
                     </p>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleWhatsAppOrder(p);
-                      }}
-                      className="w-7 h-7 bg-green-500 rounded-lg flex items-center justify-center hover:bg-green-600 shadow-sm"
-                    >
-                      <img
-                        src="/whatsapp.svg"
-                        className="w-3.5 h-3.5"
-                        alt="WA"
-                      />
-                    </button>
+                    {p.inStock && p.whatsappOrderable && (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleWhatsAppOrder(p);
+                        }}
+                        className="w-7 h-7 bg-green-500 rounded-lg flex items-center justify-center hover:bg-green-600 shadow-sm"
+                      >
+                        <img
+                          src="/whatsapp.svg"
+                          className="w-3.5 h-3.5"
+                          alt="WA"
+                        />
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
