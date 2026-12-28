@@ -893,6 +893,31 @@ export default function ProductsPage() {
       return toast.error(`${config.productLabel} name required`);
     if (!form.price || parseFloat(form.price) < 0)
       return toast.error("Valid price required");
+
+    // Clean option groups: trim names, drop repeated values, sort number sizes (37, 38, 39…)
+    const cleanVariants = form.variants
+      .map((v) => {
+        const opts = [...new Set((v.options || []).map((o) => String(o).trim()).filter(Boolean))];
+        const allNumbers = opts.length > 0 && opts.every((o) => /^\d+(\.\d+)?$/.test(o));
+        return {
+          ...v,
+          name: v.name.trim(),
+          options: allNumbers ? opts.sort((a, b) => parseFloat(a) - parseFloat(b)) : opts,
+        };
+      })
+      .filter((v) => v.name && v.options.length > 0);
+
+    // Each group needs its own name, or the buyer's choices overwrite each other
+    const seen = new Set();
+    for (const v of cleanVariants) {
+      const key = v.name.toLowerCase();
+      if (seen.has(key))
+        return toast.error(
+          `You have two option groups called "${v.name}". Rename one, e.g. "Clothing Size" and "Shoe Size".`,
+        );
+      seen.add(key);
+    }
+
     const data = {
       ...form,
       price: Math.round(parseFloat(form.price)),
@@ -903,9 +928,7 @@ export default function ProductsPage() {
         .split(",")
         .map((t) => t.trim())
         .filter(Boolean),
-      variants: form.variants.filter(
-        (v) => v.name.trim() && v.options.length > 0,
-      ),
+      variants: cleanVariants,
     };
     editProduct
       ? updateProduct({ id: editProduct._id, data })

@@ -4,7 +4,7 @@ import { Plus, X, Check } from "lucide-react";
 // Ready-made variant types per business category
 // Only things the customer chooses — fields already under "Details" are left out
 const PRESETS = {
-  fashion: ["Size", "Color", "Material"],
+  fashion: ["Clothing Size", "Shoe Size", "Color", "Material"],
   electronics: ["Storage", "Color", "RAM"],
   furniture: ["Color", "Material", "Size"],
   grocery: ["Weight", "Pack size"],
@@ -18,6 +18,8 @@ const SUGGESTIONS = {
     Clothing: ["XS", "S", "M", "L", "XL", "XXL", "3XL"],
     Shoes: ["37", "38", "39", "40", "41", "42", "43", "44", "45", "46"],
   },
+  "clothing size": ["XS", "S", "M", "L", "XL", "XXL", "3XL"],
+  "shoe size": ["37", "38", "39", "40", "41", "42", "43", "44", "45", "46"],
   color: [
     "Black", "White", "Red", "Blue", "Navy Blue", "Brown",
     "Green", "Grey", "Pink", "Beige", "Yellow", "Purple",
@@ -33,6 +35,8 @@ const SUGGESTIONS = {
 
 const PLACEHOLDERS = {
   size: "e.g. M, L, XL",
+  "clothing size": "e.g. M, L, XL",
+  "shoe size": "e.g. 40, 41, 42",
   color: "e.g. Black, Navy Blue, Brown",
   material: "e.g. Cotton, Leather",
   storage: "e.g. 128GB, 256GB",
@@ -205,7 +209,7 @@ export default function VariantEditor({ category, variants = [], onChange }) {
             <input
               value={variant.name}
               onChange={(e) => update(vi, { name: e.target.value })}
-              placeholder="Variant name, e.g. Size"
+              placeholder="Variant name, e.g. Shoe Size"
               className="input flex-1 py-2 text-sm font-semibold"
             />
             <button
@@ -217,6 +221,13 @@ export default function VariantEditor({ category, variants = [], onChange }) {
               <X size={14} />
             </button>
           </div>
+
+          {variant.name.trim() &&
+            usedNames.indexOf(variant.name.trim().toLowerCase()) !== vi && (
+              <p className="text-[11px] text-danger -mt-1">
+                Another group already has this name. Use a different one, e.g. "Clothing Size" and "Shoe Size".
+              </p>
+            )}
 
           <SuggestionChips
             variantName={variant.name}

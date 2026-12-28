@@ -280,8 +280,17 @@ export default function StoreProductModal({
 
   const cfg = MODAL_CONFIG[category] || MODAL_CONFIG.general;
 
+  // Give repeated group names a number (two "Size" groups → "Size" and "Size 2")
+  const variantList = (product.variants || []).reduce((acc, v) => {
+    let name = v.name;
+    let n = 2;
+    while (acc.some((a) => a.name === name)) name = `${v.name} ${n++}`;
+    acc.push({ ...v, name });
+    return acc;
+  }, []);
+
   const showVariants =
-    product.variants?.length > 0 && !NO_VARIANT_CATEGORIES.includes(category);
+    variantList.length > 0 && !NO_VARIANT_CATEGORIES.includes(category);
 
   // Only the options the buyer actually picked
   const chosenVariants = Object.fromEntries(
@@ -291,7 +300,7 @@ export default function StoreProductModal({
   // Stops the action and points the buyer to the missing choice
   const missingVariant = () => {
     if (!showVariants) return false;
-    const missing = product.variants.find(
+    const missing = variantList.find(
       (v) => v.options?.length && !selectedVariants[v.name],
     );
     if (!missing) return false;
@@ -489,7 +498,7 @@ export default function StoreProductModal({
               {/* Variant selectors — product categories only */}
               {showVariants && (
                   <div className="space-y-3">
-                    {product.variants.map((variant) => (
+                    {variantList.map((variant) => (
                       <div key={variant.name} id={`variant-${variant.name}`}>
                         <p className="text-sm font-bold text-gray-700 mb-2">
                           {variant.name}
