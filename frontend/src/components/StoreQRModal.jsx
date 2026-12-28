@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { X, Download, Share2, ExternalLink } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import useStoreUrl from "../hooks/useStoreUrl.js";
+import toast from "react-hot-toast";
 
 export default function StoreQRModal({ storeName, businessName, onClose }) {
   const qrRef = useRef(null);
@@ -63,7 +64,7 @@ export default function StoreQRModal({ storeName, businessName, onClose }) {
       await navigator.share({ title: businessName, url: storeUrl });
     } else {
       navigator.clipboard.writeText(storeUrl);
-      alert("Store link copied!");
+      toast.success("Store link copied!");
     }
   };
 

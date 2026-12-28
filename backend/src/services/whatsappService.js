@@ -30,6 +30,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 //  Helpers
 const fmtN = (n) => "₦" + (n || 0).toLocaleString("en-NG");
 
+// Look-alike hyphens so WhatsApp doesn't turn INV-2026-0019 into a phone link
+const noLink = (s = "") => String(s).replace(/-/g, "\u2011");
+
 const normalizePhone = (phone) => {
   const p = phone.replace(/[^0-9]/g, "");
   return p.startsWith("0") ? "234" + p.slice(1) : p;
@@ -37,6 +40,18 @@ const normalizePhone = (phone) => {
 
 // Baileys format: 2348012345678@s.whatsapp.net
 const getWaId = (phone) => normalizePhone(phone) + "@s.whatsapp.net";
+
+// Store link: custom domain if active, otherwise gettrackeet.com/store/name
+const storeLinkFor = async (userId, storeName) => {
+  try {
+    const { activeDomainFor } = await import("../controllers/domainController.js");
+    const domain = await activeDomainFor(userId);
+    if (domain) return `https://${domain}`;
+  } catch {}
+  return storeName
+    ? `https://gettrackeet.com/store/${storeName}`
+    : "https://gettrackeet.com";
+};
 
 //  Conversation Memory (in-memory, TTL 24h)
 const conversationMemory = new Map();
@@ -91,42 +106,34 @@ const searchProducts = async (userId, query) => {
 };
 
 //  Format product list for WhatsApp
-const formatProductList = (products, storeName, bizName) => {
+const formatProductList = (products, storeUrl, bizName) => {
   if (!products.length) return null;
 
   const list = products
-    .map(
-      (p, i) =>
+    .map((p, i) => {
+      // Real size/colour choices from the product's option groups
+      const options = (Array.isArray(p.variants) ? p.variants : [])
+        .filter((v) => v.options?.length)
+        .map((v) => `   ▫️ ${v.name}: ${v.options.join(", ")}\n`)
+        .join("");
+
+      return (
         `${i + 1}. *${p.name}*\n` +
         `   💰 ${fmtN(p.price)}` +
-        (p.comparePrice > p.price ? ` ~~${fmtN(p.comparePrice)}~~` : "") +
+        (p.comparePrice > p.price ? ` ~${fmtN(p.comparePrice)}~` : "") +
         "\n" +
-        (p.category ? `   📂 ${p.category}\n` : "") +
-        (p.attributes?.size ? `   📏 Sizes: ${p.attributes.size}\n` : "") +
-        (p.attributes?.color ? `   🎨 Color: ${p.attributes.color}\n` : "") +
-        (p.attributes?.portion
-          ? `   🍽️ Portion: ${p.attributes.portion}\n`
-          : "") +
-        (p.attributes?.duration
-          ? `   ⏱️ Duration: ${p.attributes.duration}\n`
-          : "") +
-        (p.images?.length > 0
-          ? `   🖼️ ${p.images
-              .slice(0, 2)
-              .map((img, i) => `Photo ${i + 1}: ${img}`)
-              .join(" | ")}\n`
-          : ""),
-    )
+        options +
+        (p.attributes?.portion ? `   🍽️ Portion: ${p.attributes.portion}\n` : "") +
+        (p.attributes?.duration ? `   ⏱️ Duration: ${p.attributes.duration}\n` : "") +
+        `   🔗 ${storeUrl}/product/${p._id}\n`
+      );
+    })
     .join("\n");
 
-  const storeLink = storeName
-    ? `\n\n🛍️ *Browse our full store:*\ntracket.ng/store/${storeName}`
-    : "";
-
   return (
-    `Here's what I found:\n\n${list}` +
-    `${storeLink}\n\n` +
-    `To order, just reply with the item number or tap the WhatsApp button on our store.\n\n` +
+    `Here's what I found:\n\n${list}\n` +
+    `🛍️ *Browse our full store:*\n${storeUrl}\n\n` +
+    `Tap a link to see photos and order, or reply with the item number.\n\n` +
     `_${bizName}_`
   );
 };
@@ -142,6 +149,7 @@ const handleCommerceMessage = async (msg, userId, settings) => {
   );
   const bizName = owner?.businessName || "Trackeet";
   const storeName = owner?.storeName || "";
+  const storeUrl = await storeLinkFor(userId, storeName);
 
   const body = msg.body?.trim() || "";
   const bodyLow = body.toLowerCase();
@@ -217,7 +225,7 @@ const handleCommerceMessage = async (msg, userId, settings) => {
         `• Delivery address (if needed)\n` +
         `• Quantity\n\n` +
         `Or visit our store to order directly:\n` +
-        `🛍️ gettrackeet.com/store/${storeName}\n\n` +
+        `🛍️ ${storeUrl}/product/${product._id}\n\n` +
         `_${bizName}_`
       );
     }
@@ -232,7 +240,7 @@ const handleCommerceMessage = async (msg, userId, settings) => {
     return (
       `Hello! 👋 Welcome to *${bizName}*! 🛍️\n\n` +
       `Browse all our products and services here:\n\n` +
-      `🔗 *gettrackeet.com/store/${storeName}*\n\n` +
+      `🔗 ${storeUrl}\n\n` +
       `You can also ask me:\n` +
       `• *"Do you have [item]?"* — search products\n` +
       `• *"My balance"* — check what you owe\n` +
@@ -302,13 +310,13 @@ const handleCommerceMessage = async (msg, userId, settings) => {
         lastKeyword: cleanQuery || bodyLow,
         state: "browsing",
       });
-      return `Hello! 👋\n\n${formatProductList(products, storeName, bizName)}`;
+      return `Hello! 👋\n\n${formatProductList(products, storeUrl, bizName)}`;
     } else {
       // No products found
       return (
         `Hello! 👋 Sorry, I couldn't find that in our catalogue.\n\n` +
         `🛍️ Browse all our products:\n` +
-        `gettrackeet.com/store/${storeName}\n\n` +
+        `${storeUrl}\n\n` +
         `Or describe what you're looking for and I'll help!\n\n` +
         `_${bizName}_`
       );
@@ -334,7 +342,7 @@ const handleCommerceMessage = async (msg, userId, settings) => {
       );
       if (products.length > 0) {
         setMemory(userId, phone, { lastProducts: products });
-        return `Here are more options:\n\n${formatProductList(products, storeName, bizName)}`;
+        return `Here are more options:\n\n${formatProductList(products, storeUrl, bizName)}`;
       }
     }
   }
@@ -361,7 +369,7 @@ const handleCommerceMessage = async (msg, userId, settings) => {
         const totalBalance = invoices.reduce((s, i) => s + (i.balance || 0), 0);
         const list = invoices
           .map(
-            (i) => `• *${i.invoiceNumber}* — ${fmtN(i.balance)} (${i.status})`,
+            (i) => `• *${noLink(i.invoiceNumber)}* — ${fmtN(i.balance)} (${i.status})`,
           )
           .join("\n");
 
@@ -435,7 +443,7 @@ const handleCommerceMessage = async (msg, userId, settings) => {
       return (
         `Hello! 👋 I couldn't find any orders for your number.\n\n` +
         `If you placed an order recently, please contact us directly.\n\n` +
-        `🛍️ Shop here: gettrackeet.com/store/${storeName}\n\n` +
+        `🛍️ Shop here: ${storeUrl}\n\n` +
         `_${bizName}_`
       );
     }
@@ -500,7 +508,7 @@ const handleCommerceMessage = async (msg, userId, settings) => {
       exampleText +
       `\n\n` +
       (storeName
-        ? `🔗 *Our store:* gettrackeet.com/store/${storeName}\n\n`
+        ? `🔗 *Our store:* ${storeUrl}\n\n`
         : "") +
       `_${bizName}_`
     );
@@ -1007,6 +1015,7 @@ export const sendWhatsAppMessage = async ({
   const fmt = (n) => "\u20a6" + (n || 0).toLocaleString("en-NG");
   const customer = invoice.customer;
   const waPhone = getWaId(customer.phone);
+  const invNo = noLink(invoice.invoiceNumber);
 
   let msg = "";
 
@@ -1022,7 +1031,7 @@ export const sendWhatsAppMessage = async ({
     msg =
       `Hello ${customer.name} 👋\n\n` +
       `Here is your invoice from *${businessName}*:\n\n` +
-      `📄 *Invoice:* ${invoice.invoiceNumber}\n` +
+      `📄 *Invoice:* ${invNo}\n` +
       `📅 *Date:* ${dayjs(invoice.invoiceDate).format("D MMM YYYY")}\n` +
       (invoice.dueDate
         ? `⏰ *Due Date:* ${dayjs(invoice.dueDate).format("D MMM YYYY")}\n`
@@ -1065,7 +1074,7 @@ export const sendWhatsAppMessage = async ({
   } else if (type === "reminder") {
     msg =
       `Hello ${customer.name} 👋\n\n` +
-      `⏰ This is a friendly reminder that invoice *${invoice.invoiceNumber}* for *${fmt(invoice.totalAmount)}* is due soon.\n\n` +
+      `⏰ This is a friendly reminder that invoice *${invNo}* for *${fmt(invoice.totalAmount)}* is due soon.\n\n` +
       `📅 *Due Date:* ${invoice.dueDate ? dayjs(invoice.dueDate).format("D MMM YYYY") : "—"}\n` +
       `💰 *Balance Due:* ${fmt(invoice.balance || invoice.totalAmount)}\n\n` +
       `Please arrange payment at your earliest convenience.\n\n` +
@@ -1073,7 +1082,7 @@ export const sendWhatsAppMessage = async ({
   } else if (type === "overdue") {
     msg =
       `Hello ${customer.name} 👋\n\n` +
-      `⚠️ Your invoice *${invoice.invoiceNumber}* is *OVERDUE*.\n\n` +
+      `⚠️ Your invoice *${invNo}* is *OVERDUE*.\n\n` +
       `💰 *Amount Due:* ${fmt(invoice.balance || invoice.totalAmount)}\n` +
       `📅 *Was Due:* ${invoice.dueDate ? dayjs(invoice.dueDate).format("D MMM YYYY") : "—"}\n\n` +
       `Please make payment as soon as possible to avoid any issues.\n\n` +
@@ -1081,14 +1090,14 @@ export const sendWhatsAppMessage = async ({
   } else if (type === "receipt") {
     msg =
       `Hello ${customer.name} 👋\n\nPayment received! ✅\n\n` +
-      `Invoice *${invoice.invoiceNumber}* has been marked as *PAID*.\n\n` +
+      `Invoice *${invNo}* has been marked as *PAID*.\n\n` +
       `💰 *Amount Paid:* ${fmt(invoice.amountPaid || invoice.totalAmount)}\n\n` +
       `Thank you for your business! 🙏\n\n_${businessName} · gettrackeet.com_`;
   } else if (type === "refund") {
     msg =
       `Hello ${customer.name} 👋\n\n` +
       `↩️ *Refund Notification*\n\n` +
-      `Invoice *${invoice.invoiceNumber}* has been *REFUNDED*.\n\n` +
+      `Invoice *${invNo}* has been *REFUNDED*.\n\n` +
       `💰 *Refund Amount:* ${fmt(invoice.totalAmount)}\n` +
       `📅 *Date:* ${dayjs().format("D MMM YYYY")}\n` +
       (invoice.refundReason ? `📋 *Reason:* ${invoice.refundReason}\n` : "") +
@@ -1121,5 +1130,30 @@ export const sendWhatsAppImage = async (userId, phone, imageUrl, caption) => {
     await sock.sendMessage(waPhone, {
       text: `${caption}\n\n📷 View photo: ${imageUrl}`,
     });
+  }
+};
+
+// Invoice photos after the invoice text, with helpful captions (max 4)
+export const sendInvoicePhotos = async (userId, phone, invoice) => {
+  const photos = (invoice.productPhotos || []).filter(Boolean).slice(0, 4);
+  if (!photos.length) return;
+
+  const items = invoice.items || [];
+  const invNo = noLink(invoice.invoiceNumber || "");
+
+  for (let i = 0; i < photos.length; i++) {
+    let caption;
+    if (items.length === 1) {
+      // One item: every photo is that item
+      const it = items[0];
+      caption =
+        i === 0
+          ? `🛍️ *${it.name}* ×${it.quantity} — ${fmtN(it.total || it.quantity * it.unitPrice)}`
+          : `📷 *${it.name}* (${i + 1}/${photos.length})`;
+    } else {
+      caption = `📷 Photo ${i + 1} of ${photos.length} · Invoice ${invNo}`;
+    }
+    await sendWhatsAppImage(userId, phone, photos[i], caption);
+    await sleep(400); // keep them in order
   }
 };

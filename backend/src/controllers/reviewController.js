@@ -2,16 +2,44 @@ import Review from "../models/Review.js";
 import Product from "../models/Product.js";
 import User from "../models/User.js";
 import { asyncHandler, AppError } from "../utils/appError.js";
+import { createNotification } from "../utils/createNotification.js";
+
+const cleanPhone = (p = "") => {
+  let d = String(p).replace(/\D/g, "");
+  if (d.startsWith("234")) d = "0" + d.slice(3);
+  if (d && !d.startsWith("0")) d = "0" + d;
+  return d;
+};
+
+// Real visitor IP behind Render's proxy
+const visitorIp = (req) =>
+  String(req.headers["x-forwarded-for"] || req.ip || "").split(",")[0].trim();
 
 // PUBLIC — submit review
 export const submitReview = asyncHandler(async (req, res) => {
   const { storeName, productId } = req.params;
-  const { name, phone, rating, comment } = req.body;
+  const { name, comment } = req.body;
+  const phone = cleanPhone(req.body.phone);
+  const rating = Math.round(Number(req.body.rating));
 
   if (!name?.trim()) throw new AppError("Name is required", 400);
-  if (!rating || rating < 1 || rating > 5)
+  if (name.trim().length > 60) throw new AppError("Name is too long", 400);
+  if (!Number.isFinite(rating) || rating < 1 || rating > 5)
     throw new AppError("Rating must be 1-5", 400);
   if (!comment?.trim()) throw new AppError("Comment is required", 400);
+  if (comment.trim().length > 1000)
+    throw new AppError("Review is too long (max 1000 characters)", 400);
+
+  // Spam limit: 5 reviews per visitor per day
+  const ip = visitorIp(req);
+  if (ip) {
+    const recent = await Review.countDocuments({
+      ip,
+      createdAt: { $gt: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+    });
+    if (recent >= 5)
+      throw new AppError("Too many reviews today. Please try again tomorrow.", 429);
+  }
 
   const owner = await User.findOne({ storeName, storeActive: true });
   if (!owner) throw new AppError("Store not found", 404);
@@ -35,11 +63,21 @@ export const submitReview = asyncHandler(async (req, res) => {
     user: owner._id,
     product: productId,
     name: name.trim(),
-    phone: phone?.trim(),
-    rating: parseInt(rating),
+    phone: phone || undefined,
+    rating,
     comment: comment.trim(),
     approved: false,
+    ip,
   });
+
+  // Let the owner know there's a review to approve
+  createNotification({
+    userId: owner._id,
+    type: "system",
+    title: "⭐ New review to approve",
+    message: `${name.trim()} gave ${product.name} ${rating} star${rating === 1 ? "" : "s"}`,
+    link: "/dashboard/reviews",
+  }).catch(() => {});
 
   res
     .status(201)
@@ -54,11 +92,13 @@ export const submitReview = asyncHandler(async (req, res) => {
 export const getProductReviews = asyncHandler(async (req, res) => {
   const { storeName, productId } = req.params;
 
+  // By product (not store name, which can change). Never send phone/ip to the public.
   const reviews = await Review.find({
-    store: storeName,
     product: productId,
     approved: true,
-  }).sort({ createdAt: -1 });
+  })
+    .select("name rating comment reply createdAt")
+    .sort({ createdAt: -1 });
 
   const avgRating = reviews.length
     ? (reviews.reduce((s, r) => s + r.rating, 0) / reviews.length).toFixed(1)
@@ -116,7 +156,9 @@ export const replyReview = asyncHandler(async (req, res) => {
     user: req.user._id,
   });
   if (!review) throw new AppError("Review not found", 404);
-  review.reply = reply?.trim();
+  const text = String(reply || "").trim();
+  if (text.length > 500) throw new AppError("Reply is too long (max 500 characters)", 400);
+  review.reply = text || undefined; // empty = remove the reply
   await review.save();
   res.json({ success: true, review });
 });

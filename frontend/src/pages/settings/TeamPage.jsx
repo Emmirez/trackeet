@@ -45,8 +45,7 @@ export default function TeamPage() {
   const [inviteRole, setInviteRole] = useState("staff");
 
   const limit = PLAN_LIMITS[user?.plan] ?? 0;
-  //   const canInvite = limit > 0;
-  const canInvite = true;
+  const canInvite = limit > 0;
 
   const { data, isLoading } = useQuery({
     queryKey: ["team"],
@@ -58,7 +57,8 @@ export default function TeamPage() {
 
   const { mutate: invite, isPending: inviting } = useMutation({
     mutationFn: teamAPI.inviteMember,
-    onSuccess: (res) => {
+    onSuccess: (res, vars) => {
+      const sentTo = vars.email;
       qc.invalidateQueries(["team"]);
       setShowInvite(false);
       setInviteName("");
@@ -71,7 +71,7 @@ export default function TeamPage() {
             <div className="space-y-2">
               <p className="text-sm font-semibold">✅ Invitation created!</p>
               <p className="text-xs text-dark-400">
-                📧 An email has been sent to <strong>{inviteEmail}</strong>
+                📧 An email has been sent to <strong>{sentTo}</strong>
               </p>
               <p className="text-xs text-dark-400">
                 If they don't receive it, copy and send this link manually:
@@ -310,7 +310,7 @@ export default function TeamPage() {
                   </div>
                   <p className="text-xs text-dark-400">{member.email}</p>
                 </div>
-                <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                <div className="flex items-center gap-2 flex-wrap justify-end sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                   {/* Toggle role */}
                   <button
                     onClick={() =>

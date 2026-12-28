@@ -24,6 +24,9 @@ paystack.interceptors.request.use((config) => {
 
 export const fmtN = (n) => "₦" + Math.round(n || 0).toLocaleString("en-NG");
 
+// Look-alike hyphens so WhatsApp doesn't turn TRK-2026-0012 into a phone link
+const noLink = (s = "") => String(s).replace(/-/g, "\u2011");
+
 // Link where the customer can follow their order (store's own domain if it has one)
 export const orderTrackUrl = async (order) => {
   if (!order?.paystackRef) return "";
@@ -235,7 +238,11 @@ export const notifyCustomerStatus = async (order, status) => {
   await sendWhatsApp(
     order.user,
     order.customerPhone,
-    fn(order, biz, addr) + (link && status !== "cancelled" ? `\n\n📍 Track your order: ${link}` : ""),
+    fn(
+      { ...(order.toObject?.() ?? order), orderNumber: noLink(order.orderNumber) },
+      biz,
+      addr,
+    ) + (link && status !== "cancelled" ? `\n\n📍 Track your order: ${link}` : ""),
   );
 };
 
@@ -317,7 +324,7 @@ export const markOrderPaid = async (reference) => {
     await sendWhatsApp(
       order.user,
       wa.phoneNumber,
-      `🛍️ *New paid order — ${order.orderNumber}*\n\n${itemsText(order)}\n\n` +
+      `🛍️ *New paid order — ${noLink(order.orderNumber)}*\n\n${itemsText(order)}\n\n` +
         `👤 ${order.customerName} (+${order.customerPhone})\n${deliveryLine}\n` +
         `💰 You receive: *${fmtN(order.vendorAmount)}*\n\nManage it in your Trackeet dashboard → Orders.`,
     );
@@ -328,7 +335,7 @@ export const markOrderPaid = async (reference) => {
   await sendWhatsApp(
     order.user,
     order.customerPhone,
-    `✅ *Payment received — thank you!*\n\nOrder: *${order.orderNumber}*\n${itemsText(order)}\n` +
+    `✅ *Payment received — thank you!*\n\nOrder: *${noLink(order.orderNumber)}*\n${itemsText(order)}\n` +
       (order.discount ? `Discount: -${fmtN(order.discount)}\n` : "") +
       `Delivery: ${fmtN(order.deliveryFee)}\nPayment fee: ${fmtN(order.processingFee)}\n` +
       `*Total paid: ${fmtN(order.grandTotal)}*\n\n${deliveryLine}\n\n` +

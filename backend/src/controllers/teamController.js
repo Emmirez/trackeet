@@ -7,8 +7,8 @@ import { logActivity } from "../utils/activityLogger.js";
 
 const PLAN_LIMITS = {
   free: 0,
-  starter: 2,
-  business: 5,
+  starter: 0,
+  business: 3,
   enterprise: Infinity,
 };
 
@@ -20,7 +20,12 @@ export const getTeam = asyncHandler(async (req, res) => {
 });
 
 export const inviteMember = asyncHandler(async (req, res) => {
-  const { email, name, role = "staff" } = req.body;
+  const { name, role = "staff" } = req.body;
+  const email = String(req.body.email || "").trim().toLowerCase();
+  if (!/^\S+@\S+\.\S+$/.test(email))
+    throw new AppError("Enter a valid email address", 400);
+  if (!["staff", "manager"].includes(role))
+    throw new AppError("Invalid role", 400);
   const owner = req.user;
   // Fetch full owner details for email
   const ownerDetails = await User.findById(owner._id).select(
@@ -68,7 +73,7 @@ export const inviteMember = asyncHandler(async (req, res) => {
   });
 
   // TODO: Send invite email
-  const inviteLink = `${process.env.FRONTEND_URL || "http://localhost:5173"}/team/accept?token=${inviteToken}`;
+  const inviteLink = `${(process.env.FRONTEND_URL || "https://gettrackeet.com").split(",")[0].trim().replace(/\/$/, "")}/team/accept?token=${inviteToken}`;
   console.log(`📧 Invite link for ${email}: ${inviteLink}`);
 
   // Send invite email
@@ -165,7 +170,8 @@ export const acceptInvite = asyncHandler(async (req, res) => {
       firstName,
       lastName,
       email: member.email,
-      phone: "00000000000", // placeholder
+      // Unique placeholder (staff can add their real number in Settings)
+      phone: "000" + Date.now().toString().slice(-8),
       password,
       role: "user",
       plan: "free",
@@ -192,6 +198,23 @@ export const updateMember = asyncHandler(async (req, res) => {
     owner: req.user._id,
   });
   if (!member) throw new AppError("Team member not found", 404);
+
+  if (role && !["staff", "manager"].includes(role))
+    throw new AppError("Invalid role", 400);
+
+  // Re-activating someone must still fit the plan limit
+  if (status === "active" && member.status === "suspended") {
+    const limit = PLAN_LIMITS[req.user.plan] ?? 0;
+    const activeCount = await TeamMember.countDocuments({
+      owner: req.user._id,
+      status: { $ne: "suspended" },
+    });
+    if (activeCount >= limit)
+      throw new AppError(
+        `Your ${req.user.plan} plan allows up to ${limit} team members`,
+        403,
+      );
+  }
 
   if (role) member.role = role;
   if (status) member.status = status;

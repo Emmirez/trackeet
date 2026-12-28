@@ -9,12 +9,13 @@ const reviewSchema = new mongoose.Schema(
       ref: "Product",
       required: true,
     },
-    name: { type: String, required: true },
-    phone: { type: String },
+    name: { type: String, required: true, maxlength: 60 },
+    phone: { type: String }, // private — never sent to the store page
     rating: { type: Number, required: true, min: 1, max: 5 },
-    comment: { type: String, required: true },
+    comment: { type: String, required: true, maxlength: 1000 },
     approved: { type: Boolean, default: false },
-    reply: { type: String }, // owner reply
+    reply: { type: String, maxlength: 500 }, // owner reply
+    ip: { type: String }, // private — for spam limits
   },
   { timestamps: true },
 );

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Star, Check, Trash2, MessageSquare, Package } from "lucide-react";
 import { reviewAPI } from "../../services/api.js";
+import { optimizeImg } from "../../utils/image.js";
 import toast from "react-hot-toast";
 import dayjs from "dayjs";
 
@@ -122,7 +123,7 @@ export default function ReviewsPage() {
                 <div className="w-10 h-10 rounded-xl overflow-hidden bg-gray-100 flex-shrink-0">
                   {r.product?.images?.[0] ? (
                     <img
-                      src={r.product.images[0]}
+                      src={optimizeImg(r.product.images[0], 120)}
                       alt={r.product.name}
                       className="w-full h-full object-cover"
                     />
@@ -225,12 +226,14 @@ export default function ReviewsPage() {
                   </button>
                 )}
                 <button
-                  onClick={() =>
-                    setShowReply((prev) => ({ ...prev, [r._id]: !prev[r._id] }))
-                  }
+                  onClick={() => {
+                    if (!showReply[r._id])
+                      setReplyText((prev) => ({ ...prev, [r._id]: r.reply || "" }));
+                    setShowReply((prev) => ({ ...prev, [r._id]: !prev[r._id] }));
+                  }}
                   className="btn btn-ghost btn-sm border border-dark-200 flex items-center gap-1"
                 >
-                  <MessageSquare size={14} /> Reply
+                  <MessageSquare size={14} /> {r.reply ? "Edit reply" : "Reply"}
                 </button>
                 <button
                   onClick={() =>

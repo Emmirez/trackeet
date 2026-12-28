@@ -2,6 +2,7 @@ import { useEffect, useState, useRef } from "react";
 import { useSearchParams, Link } from "react-router-dom";
 import { CheckCircle, XCircle, Loader } from "lucide-react";
 import { authAPI } from "../../services/api.js";
+import toast from "react-hot-toast";
 
 export default function VerifyEmailPage() {
   const [params] = useSearchParams();
@@ -84,7 +85,7 @@ function ResendForm() {
       await authAPI.resendVerification(email);
       setSent(true);
     } catch (err) {
-      alert(err.response?.data?.message || "Failed to resend");
+      toast.error(err.response?.data?.message || "Failed to resend");
     } finally {
       setLoading(false);
     }
