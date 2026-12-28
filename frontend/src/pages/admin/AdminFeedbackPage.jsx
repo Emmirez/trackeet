@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Star, MessageSquare, Trash2, Send, X } from "lucide-react";
+import { Star, MessageSquare, Trash2, Send, X, Globe } from "lucide-react";
 import { feedbackAPI } from "../../services/api.js";
 import dayjs from "dayjs";
 import toast from "react-hot-toast";
@@ -21,6 +21,7 @@ export default function AdminFeedbackPage() {
   const [page, setPage] = useState(1);
   const [replyModal, setReplyModal] = useState(null);
   const [replyText, setReplyText] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ["admin-feedback", rating, category, page],
@@ -38,15 +39,38 @@ export default function AdminFeedbackPage() {
       setReplyModal(null);
       setReplyText("");
     },
+    onError: (err) =>
+      toast.error(err.response?.data?.message || "Failed to send reply"),
   });
 
-  const { mutate: remove } = useMutation({
+  const { mutate: remove, isPending: removing } = useMutation({
     mutationFn: (id) => feedbackAPI.delete(id),
     onSuccess: () => {
       toast.success("Deleted");
       qc.invalidateQueries(["admin-feedback"]);
+      setConfirmDelete(null);
     },
+    onError: (err) =>
+      toast.error(err.response?.data?.message || "Failed to delete"),
   });
+
+  const { mutate: feature, isPending: featuring } = useMutation({
+    mutationFn: (id) => feedbackAPI.feature(id),
+    onSuccess: (res) => {
+      toast.success(
+        res.data.feedback.featured
+          ? "Now showing on website"
+          : "Removed from website",
+      );
+      qc.invalidateQueries(["admin-feedback"]);
+      qc.invalidateQueries(["public-feedback"]);
+    },
+    onError: (err) =>
+      toast.error(err.response?.data?.message || "Failed to update"),
+  });
+
+  // Landing page only shows public, 4★+ reviews with a message
+  const canFeature = (f) => f.isPublic && f.rating >= 4 && !!f.message;
 
   const feedback = data?.feedback || [];
   const total = data?.total || 0;
@@ -64,7 +88,7 @@ export default function AdminFeedbackPage() {
   return (
     <div className="space-y-5 animate-fade-in">
       <div>
-        <h1 className="page-title"></h1>
+        <h1 className="page-title">Feedback</h1>
         <p className="text-sm text-dark-600">
           Ratings and reviews from Trackeet users
         </p>
@@ -214,15 +238,34 @@ export default function AdminFeedbackPage() {
                       <span className="text-[10px] text-dark-400">
                         {dayjs(f.createdAt).fromNow()}
                       </span>
-                      {f.isPublic && (
+                      {f.isPublic && !f.featured && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-gray-100 text-dark-400">
+                          Allowed public
+                        </span>
+                      )}
+                      {f.featured && (
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-success-light text-success">
-                          Public
+                          On website
                         </span>
                       )}
                     </div>
                   </div>
                 </div>
                 <div className="flex gap-1 flex-shrink-0">
+                  {(canFeature(f) || f.featured) && (
+                    <button
+                      onClick={() => feature(f._id)}
+                      disabled={featuring}
+                      className={`p-1.5 rounded-lg transition-colors ${
+                        f.featured
+                          ? "bg-success-light text-success"
+                          : "text-dark-400 hover:bg-success-light hover:text-success"
+                      }`}
+                      title={f.featured ? "Remove from website" : "Show on website"}
+                    >
+                      <Globe size={14} />
+                    </button>
+                  )}
                   <button
                     onClick={() => {
                       setReplyModal(f);
@@ -234,7 +277,7 @@ export default function AdminFeedbackPage() {
                     <Send size={14} />
                   </button>
                   <button
-                    onClick={() => remove(f._id)}
+                    onClick={() => setConfirmDelete(f)}
                     className="p-1.5 rounded-lg hover:bg-danger-light text-dark-400 hover:text-danger transition-colors"
                     title="Delete"
                   >
@@ -333,6 +376,43 @@ export default function AdminFeedbackPage() {
                   className="btn btn-primary flex-1"
                 >
                   {replying ? "Sending..." : "Send Reply"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete confirm */}
+      {confirmDelete && (
+        <div className="modal-overlay" onClick={() => setConfirmDelete(null)}>
+          <div className="modal-box" onClick={(e) => e.stopPropagation()}>
+            <div className="p-5 space-y-4 text-center">
+              <div className="w-12 h-12 mx-auto rounded-2xl bg-danger-light flex items-center justify-center">
+                <Trash2 size={20} className="text-danger" />
+              </div>
+              <div>
+                <h3 className="font-bold text-dark dark:text-white">
+                  Delete this feedback?
+                </h3>
+                <p className="text-sm text-dark-400 mt-1">
+                  {confirmDelete.user?.firstName}'s {confirmDelete.rating}★
+                  rating will be removed for good.
+                </p>
+              </div>
+              <div className="flex gap-3">
+                <button
+                  onClick={() => setConfirmDelete(null)}
+                  className="btn btn-secondary flex-1"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={() => remove(confirmDelete._id)}
+                  disabled={removing}
+                  className="btn btn-danger flex-1"
+                >
+                  {removing ? "Deleting..." : "Delete"}
                 </button>
               </div>
             </div>

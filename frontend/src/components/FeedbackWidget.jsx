@@ -21,14 +21,32 @@ const RATING_LABELS = {
   5: "🤩 Excellent",
 };
 
-const SHOW_AFTER_MS = 2 * 60 * 1000; // 2 minutes
-const COOLDOWN_DAYS = 7; // show again after 7 days
+const SHOW_AFTER_MS = 2 * 60 * 1000; // 2 minutes into a visit
+const NEW_USER_DAYS = 3; // don't ask in the first 3 days
+const DISMISS_DAYS = 14; // closed with X → ask again in 2 weeks
+const RATED_DAYS = 90; // rated → ask again in 3 months
+
+const daysSince = (ts) => (Date.now() - ts) / (1000 * 60 * 60 * 24);
 
 const shouldShowFeedback = () => {
-  const lastSeen = localStorage.getItem("feedback-last-shown");
-  if (!lastSeen) return true;
-  const daysSince = (Date.now() - Number(lastSeen)) / (1000 * 60 * 60 * 24);
-  return daysSince >= COOLDOWN_DAYS;
+  try {
+    const firstSeen = Number(localStorage.getItem("feedback-first-seen") || 0);
+    if (!firstSeen) {
+      localStorage.setItem("feedback-first-seen", Date.now().toString());
+      return false;
+    }
+    if (daysSince(firstSeen) < NEW_USER_DAYS) return false;
+
+    const ratedAt = Number(localStorage.getItem("feedback-rated-at") || 0);
+    if (ratedAt && daysSince(ratedAt) < RATED_DAYS) return false;
+
+    const dismissed = Number(localStorage.getItem("feedback-last-shown") || 0);
+    if (dismissed && daysSince(dismissed) < DISMISS_DAYS) return false;
+
+    return true;
+  } catch {
+    return false;
+  }
 };
 
 export default function FeedbackWidget() {
@@ -66,7 +84,9 @@ export default function FeedbackWidget() {
       setVisible(false);
       setRating(0);
       setMessage("");
-      localStorage.setItem("feedback-last-shown", Date.now().toString());
+      setCategory("general");
+      setIsPublic(false);
+      localStorage.setItem("feedback-rated-at", Date.now().toString());
       qc.invalidateQueries(["my-feedback"]);
     },
     onError: (err) =>
@@ -137,6 +157,12 @@ export default function FeedbackWidget() {
                     Your last rating: {"⭐".repeat(lastFeedback.rating)} —{" "}
                     {new Date(lastFeedback.createdAt).toLocaleDateString()}
                   </p>
+                  {lastFeedback.adminReply && (
+                    <p className="text-xs text-dark-500 dark:text-gray-300 mt-1.5">
+                      <span className="font-semibold">Trackeet replied:</span>{" "}
+                      {lastFeedback.adminReply}
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -201,6 +227,7 @@ export default function FeedbackWidget() {
                   onChange={(e) => setMessage(e.target.value)}
                   placeholder="Tell us what you love or what we can improve..."
                   rows={3}
+                  maxLength={500}
                   className="input resize-none"
                 />
               </div>
@@ -212,8 +239,8 @@ export default function FeedbackWidget() {
                     Make public
                   </p>
                   <p className="text-xs text-dark-400">
-                    Show your review as a testimonial on gettrackeet.com landing
-                    page
+                    We may show it on gettrackeet.com with your first name only,
+                    after review
                   </p>
                 </div>
                 <button

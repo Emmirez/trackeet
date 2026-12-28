@@ -214,6 +214,16 @@ input, select, textarea {
   .modal-footer {
     @apply flex items-center justify-end gap-3 p-6 border-t border-dark-200 dark:border-gray-700;
   }
+  /* Aliases used by some pages */
+  .modal-overlay {
+    @apply modal-backdrop;
+  }
+  .modal-box {
+    @apply modal;
+  }
+  .label {
+    @apply input-label;
+  }
 
   /* ── Misc ── */
   .gradient-text {

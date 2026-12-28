@@ -278,6 +278,7 @@ export const feedbackAPI = {
   getMy: () => api.get("/feedback/my"),
   getAll: (p) => api.get("/feedback/admin", { params: p }),
   reply: (id, d) => api.post(`/feedback/${id}/reply`, d),
+  feature: (id) => api.patch(`/feedback/${id}/feature`),
   delete: (id) => api.delete(`/feedback/${id}`),
 };
 

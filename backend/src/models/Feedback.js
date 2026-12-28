@@ -9,8 +9,9 @@ const feedbackSchema = new mongoose.Schema(
       enum: ["general", "invoicing", "whatsapp", "store", "support", "pricing"],
       default: "general",
     },
-    message: { type: String },
-    isPublic: { type: Boolean, default: false },
+    message: { type: String, maxlength: 500 },
+    isPublic: { type: Boolean, default: false }, // owner allowed it
+    featured: { type: Boolean, default: false }, // admin approved for landing page
     adminReply: { type: String, default: null },
     repliedAt: { type: Date, default: null },
   },
