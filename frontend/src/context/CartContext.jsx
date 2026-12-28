@@ -2,7 +2,7 @@ import { createContext, useContext, useState, useEffect } from "react";
 
 const CartContext = createContext();
 
-export function CartProvider({ children, storeName }) {
+export function CartProvider({ children, storeName, requireOptions = false }) {
   const storageKey = `cart_${storeName}`;
 
   const [items, setItems] = useState(() => {
@@ -29,6 +29,17 @@ export function CartProvider({ children, storeName }) {
 
   const addItem = (product, quantity = 1, variants = {}) => {
     const vk = variantKey(variants);
+
+    // Product has sizes/colours but none chosen → open the product instead of adding
+    const hasOptions =
+      Array.isArray(product.variants) &&
+      product.variants.some((v) => v.options?.length);
+    if (requireOptions && hasOptions && !vk) {
+      window.dispatchEvent(
+        new CustomEvent("trackeet:choose-options", { detail: product }),
+      );
+      return false;
+    }
     const lineId = vk ? `${product._id}__${vk}` : product._id;
     setItems((prev) => {
       const exists = prev.find((i) => lineOf(i) === lineId);

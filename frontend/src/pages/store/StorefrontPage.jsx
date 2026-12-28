@@ -38,6 +38,7 @@ import BottomNav from "./components/BottomNav.jsx";
 import OrderTrackingModal from "./components/OrderTrackingModal.jsx";
 import { trackingAPI } from "../../services/api.js";
 import { subscriberAPI } from "../../services/api.js";
+import toast from "react-hot-toast";
 
 const STORE_THEMES = {
   fashion: FashionStore,
@@ -55,6 +56,9 @@ const STORE_THEMES = {
 };
 
 const fmtN = (n) => "₦" + (n || 0).toLocaleString("en-NG");
+
+// Categories where buyers don't pick size/colour
+const NO_OPTION_CATEGORIES = ["food", "beauty", "home_services", "freelance", "pos", "pharmacy"];
 
 const SERVICE_CATEGORIES = [
   "beauty",
@@ -134,6 +138,18 @@ function StoreContent({
   const handleWhatsAppOrder = (product, quantity = 1, booking = {}) => {
     const waPhone = getWaPhone();
     if (!waPhone) return;
+
+    // Has sizes/colours but none chosen → open the product first
+    const needsOptions =
+      !NO_OPTION_CATEGORIES.includes(store.category) &&
+      Array.isArray(product.variants) &&
+      product.variants.some((v) => v.options?.length) &&
+      !(booking.variants && Object.values(booking.variants).some(Boolean));
+    if (needsOptions) {
+      toast("Choose your size and colour first", { icon: "📏" });
+      setRvProduct(products.find((x) => x._id === product._id) || product);
+      return;
+    }
 
     trackPixel("Contact", { content_name: product.name, value: product.price * quantity });
 
@@ -297,6 +313,20 @@ function StoreContent({
   const StoreComponent = STORE_THEMES[store.category] || GeneralStore;
 
   const [rvProduct, setRvProduct] = useState(null);
+
+  // Card "+" on a product with options → open it so the buyer can choose
+  useEffect(() => {
+    const open = (e) => {
+      const p = e.detail;
+      setTimeout(() => {
+        toast.dismiss(); // hide the theme's "Added to cart" toast
+        toast("Choose your size and colour first", { icon: "📏" });
+        setRvProduct(products.find((x) => x._id === p._id) || p);
+      }, 0);
+    };
+    window.addEventListener("trackeet:choose-options", open);
+    return () => window.removeEventListener("trackeet:choose-options", open);
+  }, [products]);
 
   return (
     <div className="bg-white" style={{ colorScheme: "light" }}>
@@ -714,7 +744,10 @@ export default function StorefrontPage({ defaultProduct }) {
   const seoUrl = `https://gettrackeet.com/store/${store.storeName}`;
 
   return (
-    <CartProvider storeName={store.storeName}>
+    <CartProvider
+      storeName={store.storeName}
+      requireOptions={!NO_OPTION_CATEGORIES.includes(store.category)}
+    >
       <WishlistProvider storeName={store.storeName}>
         <Helmet>
           <title>{seoTitle}</title>
