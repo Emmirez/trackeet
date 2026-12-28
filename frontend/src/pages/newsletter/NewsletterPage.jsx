@@ -1,12 +1,16 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Mail, Send, Trash2, Users, X } from "lucide-react";
+import { Mail, Send, Trash2, Users, X, Copy, UserPlus } from "lucide-react";
 import { subscriberAPI } from "../../services/api.js";
 import dayjs from "dayjs";
 import toast from "react-hot-toast";
+import { Link } from "react-router-dom";
+import useAuthStore from "../../store/authStore.js";
 
 export default function NewsletterPage() {
   const qc = useQueryClient();
+  const { user } = useAuthStore();
+  const canSend = ["business", "enterprise"].includes(user?.plan);
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
   const [showCompose, setShowCompose] = useState(false);
@@ -38,24 +42,91 @@ export default function NewsletterPage() {
 
   const subscribers = data?.subscribers || [];
   const total = data?.total || 0;
+  const thisMonth = subscribers.filter((s) =>
+    dayjs(s.createdAt).isSame(dayjs(), "month"),
+  ).length;
+
+  const copyEmails = () => {
+    navigator.clipboard.writeText(subscribers.map((s) => s.email).join(", "));
+    toast.success(`${total} email${total !== 1 ? "s" : ""} copied`);
+  };
+
+  const confirmRemove = (sub) =>
+    toast(
+      (t) => (
+        <div className="flex flex-col gap-2">
+          <p className="text-sm font-semibold">Remove {sub.email}?</p>
+          <div className="flex gap-2">
+            <button
+              onClick={() => {
+                remove(sub._id);
+                toast.dismiss(t.id);
+              }}
+              className="px-3 py-1 bg-danger text-white text-xs font-bold rounded-lg"
+            >
+              Remove
+            </button>
+            <button
+              onClick={() => toast.dismiss(t.id)}
+              className="px-3 py-1 bg-gray-100 text-xs font-bold rounded-lg"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      ),
+      { duration: 5000 },
+    );
 
   return (
     <div className="space-y-5 animate-fade-in">
       <div className="section-header">
         <div>
-          <h1 className="page-title"></h1>
+          <h1 className="page-title">Newsletter</h1>
           <p className="text-sm text-dark-600">
             {total} subscriber{total !== 1 ? "s" : ""} from your store
           </p>
         </div>
-        <button
-          onClick={() => setShowCompose(true)}
-          disabled={total === 0}
-          className="btn btn-primary flex-shrink-0"
-        >
-          <Send size={19} /> Send Newsletter
-        </button>
+        {canSend ? (
+          <button
+            onClick={() => setShowCompose(true)}
+            disabled={total === 0}
+            className="btn btn-primary flex-shrink-0"
+          >
+            <Send size={19} /> Send Newsletter
+          </button>
+        ) : (
+          <Link
+            to="/dashboard/subscription"
+            className="btn btn-secondary flex-shrink-0"
+          >
+            🔒 Upgrade to send
+          </Link>
+        )}
       </div>
+
+      {!canSend && (
+        <div className="card border border-primary/20 bg-primary-light/40 dark:bg-primary/10">
+          <div className="flex items-start gap-3">
+            <span className="text-2xl">📬</span>
+            <div className="flex-1">
+              <p className="text-sm font-bold text-dark dark:text-white">
+                Email your subscribers on Business or Enterprise
+              </p>
+              <p className="text-xs text-dark-400 mt-0.5">
+                Your store keeps collecting subscribers on every plan. Upgrade to
+                send them newsletters about new products, sales and offers.
+              </p>
+              <Link
+                to="/dashboard/subscription"
+                className="btn btn-primary btn-sm mt-3 inline-flex"
+              >
+                Upgrade now
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Stats */}
       <div className="grid grid-cols-2 gap-3">
@@ -68,14 +139,22 @@ export default function NewsletterPage() {
         </div>
         <div className="card text-center py-4">
           <div className="w-10 h-10 bg-success-light rounded-xl flex items-center justify-center mx-auto mb-2">
-            <Mail size={18} className="text-success" />
+            <UserPlus size={18} className="text-success" />
           </div>
-          <p className="text-2xl font-black text-success">{total}</p>
-          <p className="text-xs text-dark-400">Active</p>
+          <p className="text-2xl font-black text-success">{thisMonth}</p>
+          <p className="text-xs text-dark-400">New this month</p>
         </div>
       </div>
 
       {/* Subscribers list */}
+      {total > 0 && (
+        <button
+          onClick={copyEmails}
+          className="btn btn-ghost btn-sm border border-dark-200 dark:border-gray-700"
+        >
+          <Copy size={14} /> Copy all emails
+        </button>
+      )}
       <div className="card p-0 overflow-hidden">
         {isLoading ? (
           <div className="p-4 space-y-3">
@@ -115,7 +194,7 @@ export default function NewsletterPage() {
                   </p>
                 </div>
                 <button
-                  onClick={() => remove(sub._id)}
+                  onClick={() => confirmRemove(sub)}
                   className="p-1.5 rounded-lg hover:bg-danger-light text-dark-400 hover:text-danger transition-colors flex-shrink-0"
                 >
                   <Trash2 size={14} />

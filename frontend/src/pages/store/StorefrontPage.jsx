@@ -107,18 +107,28 @@ function StoreContent({
   const { toggleItem, isWishlisted } = useWishlist();
 
   const handleSubscribe = async () => {
-    if (!subEmail.trim()) return;
+    const email = subEmail.trim().toLowerCase();
+    if (!email) return;
+    if (!/^\S+@\S+\.\S+$/.test(email)) return toast.error("Enter a valid email address");
     setSubscribing(true);
     try {
-      const res = await subscriberAPI.subscribe(store.storeName, {
-        email: subEmail,
-        name: subName,
+      await subscriberAPI.subscribe(store.storeName, {
+        email,
+        name: subName.trim(),
       });
       setSubscribed(true);
       setSubEmail("");
       setSubName("");
     } catch (err) {
-      console.error(err);
+      const msg = err.response?.data?.message || "";
+      // Already on the list counts as success for the buyer
+      if (/already/i.test(msg)) {
+        setSubscribed(true);
+        setSubEmail("");
+        setSubName("");
+      } else {
+        toast.error(msg || "Couldn't subscribe. Please try again.");
+      }
     } finally {
       setSubscribing(false);
     }
