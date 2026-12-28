@@ -259,24 +259,35 @@ function StoreContent({
     }
   };
 
-  const handleProductShare = (product) => {
-    const productUrl = `${window.location.origin}/store/${store.storeName}/product/${product._id}`;    
-    const imageText =
-      product.images?.length > 0
-        ? `\n\n🖼️ *Product Photos:*\n${product.images
-            .slice(0, 3)
-            .map((img, i) => `Photo ${i + 1}: ${img}`)
-            .join(
-              "\n",
-            )}${product.images.length > 3 ? `\n+${product.images.length - 3} more photos` : ""}`
-        : "";
-    const text = `Check out *${product.name}* at ${store.name}! 🛍️\n💰 ${fmtN(product.price)}${imageText}\n\n🛍️ Shop here: ${productUrl}`;
+  const handleProductShare = async (product) => {
+    const productUrl = `${window.location.origin}/store/${store.storeName}/product/${product._id}`;
+    const wasPrice =
+      product.comparePrice > product.price ? ` ~${fmtN(product.comparePrice)}~` : "";
+    const text =
+      `Check out *${product.name}* at ${store.name}! 🛍️\n` +
+      `💰 ${fmtN(product.price)}${wasPrice}\n\n` +
+      `🛒 Order here: ${productUrl}`;
 
+    // Best: share the actual photo with the text as its caption
+    try {
+      if (product.images?.[0] && navigator.canShare) {
+        const blob = await fetch(optimizeImg(product.images[0], 1000)).then((r) => r.blob());
+        const file = new File([blob], "product.jpg", { type: blob.type || "image/jpeg" });
+        if (navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], text, title: product.name });
+          return;
+        }
+      }
+    } catch (e) {
+      if (e?.name === "AbortError") return; // buyer closed the share sheet
+    }
+
+    // Fallback: text only
     if (navigator.share) {
       navigator.share({ title: product.name, text }).catch(() => {});
     } else {
       navigator.clipboard.writeText(text);
-      alert("Product link copied!");
+      toast.success("Product link copied!");
     }
   };
 
@@ -295,7 +306,7 @@ function StoreContent({
       navigator.share({ title: store.name, url: window.location.href });
     } else {
       navigator.clipboard.writeText(window.location.href);
-      alert("Store link copied!");
+      toast.success("Store link copied!");
     }
   };
 
