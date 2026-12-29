@@ -1,4 +1,5 @@
 import Sale from "../models/Sale.js";
+import Invoice from "../models/Invoice.js";
 import Customer from "../models/Customer.js";
 import { asyncHandler, AppError } from "../utils/appError.js";
 import WhatsAppSettings from "../models/WhatsAppSettings.js";
@@ -160,9 +161,18 @@ export const createSale = asyncHandler(async (req, res) => {
     paymentMethod,
     paymentDate,
     status,
+    invoice: invoiceId,
   } = req.body;
 
   if (!items?.length) throw new AppError("Add at least one item", 400);
+
+  // Created from an invoice → the invoice handles stock
+  let linkedInvoice = null;
+  if (invoiceId) {
+    if (!mongoose.isValidObjectId(invoiceId)) throw new AppError("Invalid invoice", 400);
+    linkedInvoice = await Invoice.findOne({ _id: invoiceId, user: req.user._id }).select("_id");
+    if (!linkedInvoice) throw new AppError("Linked invoice not found", 404);
+  }
   if (items.some((i) => !i.name?.trim()))
     throw new AppError("Fill in all item names", 400);
 
@@ -203,9 +213,13 @@ export const createSale = asyncHandler(async (req, res) => {
     paymentMethod: paymentMethod || null,
     paymentDate: paymentDate || null,
     status: status || "pending",
+    invoice: linkedInvoice?._id || null,
+    stockFromInvoice: !!linkedInvoice,
   });
 
-  adjustStock(req.user._id, sale.items, -1).catch((e) => console.error("Sale stock update failed:", e.message));
+  if (!sale.stockFromInvoice) {
+    adjustStock(req.user._id, sale.items, -1).catch((e) => console.error("Sale stock update failed:", e.message));
+  }
 
   await logActivity({
     userId: req.user._id,
@@ -281,7 +295,7 @@ export const updateSale = asyncHandler(async (req, res) => {
       { new: true, runValidators: false },
     ).populate("customer", "name phone email");
 
-    if (sale.status !== "refunded") {
+    if (sale.status !== "refunded" && !sale.stockFromInvoice) {
       adjustStock(req.user._id, sale.items, 1).catch((e) => console.error("Refund stock update failed:", e.message));
     }
 
@@ -382,7 +396,7 @@ export const deleteSale = asyncHandler(async (req, res) => {
     user: req.user._id,
   });
   if (!sale) throw new AppError("Sale not found", 404);
-  if (sale.status !== "refunded") {
+  if (sale.status !== "refunded" && !sale.stockFromInvoice) {
     adjustStock(req.user._id, sale.items, 1).catch((e) => console.error("Delete stock update failed:", e.message));
   }
   res.json({ success: true, message: "Sale deleted" });

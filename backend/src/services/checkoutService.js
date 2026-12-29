@@ -7,6 +7,7 @@ import WhatsAppSettings from "../models/WhatsAppSettings.js";
 import { createNotification } from "../utils/createNotification.js";
 import { activeDomainFor } from "../controllers/domainController.js";
 import { checkLowStock } from "./stockAlertService.js";
+import { optionStock } from "../utils/variantStock.js";
 
 export const PLATFORM_FEE_RATE = 0.01; // Free plan: 1% per sale
 export const PAID_PLAN_FEE_RATE = 0.005; // Starter, Business, Enterprise: 0.5%
@@ -275,15 +276,56 @@ export const markOrderPaid = async (reference) => {
   );
   if (!order) return Order.findById(existing._id); // already processed elsewhere
 
-  // Stock + order counts
+  // Stock + order counts.
+  // Stock is only taken if enough is left — two buyers can pay for the last one at the same time.
+  const taken = [];
+  const short = [];
   for (const item of order.items) {
     if (!item.product) continue;
-    await Product.updateOne({ _id: item.product }, { $inc: { orderCount: item.quantity } });
-    await Product.updateOne(
-      { _id: item.product, stockCount: { $ne: null } },
-      { $inc: { stockCount: -item.quantity } },
-    );
+    const qty = item.quantity;
+    await Product.updateOne({ _id: item.product }, { $inc: { orderCount: qty } });
+
+    const prod = await Product.findById(item.product).select("stockCount variants name");
+    if (!prod) continue;
+
+    // Product total
+    if (prod.stockCount !== null && prod.stockCount !== undefined) {
+      const r = await Product.updateOne(
+        { _id: item.product, stockCount: { $gte: qty } },
+        { $inc: { stockCount: -qty } },
+      );
+      if (r.modifiedCount) {
+        taken.push({ product: item.product, quantity: qty, option: null });
+      } else {
+        short.push(item.name);
+        await Product.updateOne({ _id: item.product }, { $set: { stockCount: 0, inStock: false } });
+      }
+    }
+
+    // Stock per option (e.g. Shoe Size 39)
+    const os = optionStock(prod, item.attributes);
+    if (os && os.idx !== -1) {
+      const path = `variants.${os.vi}.stock.${os.idx}`;
+      const r = await Product.updateOne(
+        { _id: item.product, [path]: { $gte: qty } },
+        { $inc: { [path]: -qty } },
+      );
+      if (r.modifiedCount) {
+        taken.push({ product: item.product, quantity: qty, option: os.option });
+      } else {
+        short.push(`${item.name} (${os.group} ${os.option})`);
+        await Product.updateOne({ _id: item.product }, { $set: { [path]: 0 } });
+      }
+    }
   }
+  const shortList = [...new Set(short)];
+  await Order.updateOne(
+    { _id: order._id },
+    { $set: { stockTaken: taken, stockShort: shortList } },
+  );
+  const shortNote = shortList.length
+    ? `\n\n⚠️ *Not enough stock:* ${shortList.join(", ")}\nContact the customer to refund or offer a swap.`
+    : "";
   await Product.updateMany(
     { _id: { $in: order.items.map((i) => i.product).filter(Boolean) }, stockCount: { $ne: null, $lte: 0 } },
     { $set: { stockCount: 0, inStock: false } },
@@ -303,7 +345,9 @@ export const markOrderPaid = async (reference) => {
       userId: order.user,
       type: "payment",
       title: "🛍️ New paid order",
-      message: `${order.customerName} paid ${fmtN(order.grandTotal)} for order ${order.orderNumber}`,
+      message:
+        `${order.customerName} paid ${fmtN(order.grandTotal)} for order ${order.orderNumber}` +
+        (shortList.length ? ` — ⚠️ not enough stock for: ${shortList.join(", ")}. Contact the customer.` : ""),
       link: "/dashboard/orders",
       meta: { orderId: order._id, reference },
     });
@@ -326,7 +370,7 @@ export const markOrderPaid = async (reference) => {
       wa.phoneNumber,
       `🛍️ *New paid order — ${noLink(order.orderNumber)}*\n\n${itemsText(order)}\n\n` +
         `👤 ${order.customerName} (+${order.customerPhone})\n${deliveryLine}\n` +
-        `💰 You receive: *${fmtN(order.vendorAmount)}*\n\nManage it in your Trackeet dashboard → Orders.`,
+        `💰 You receive: *${fmtN(order.vendorAmount)}*${shortNote}\n\nManage it in your Trackeet dashboard → Orders.`,
     );
   }
 
@@ -344,4 +388,46 @@ export const markOrderPaid = async (reference) => {
   );
 
   return order;
+};
+
+
+// Cancelled paid order → put back exactly what the payment took (runs once)
+export const restoreOrderStock = async (orderId) => {
+  const order = await Order.findOneAndUpdate(
+    { _id: orderId, paymentStatus: "paid", stockRestored: { $ne: true } },
+    { $set: { stockRestored: true } },
+    { new: true },
+  );
+  if (!order) return;
+
+  for (const t of order.stockTaken || []) {
+    if (!t.product || !t.quantity) continue;
+    if (t.option === null || t.option === undefined) {
+      await Product.updateOne(
+        { _id: t.product, stockCount: { $ne: null } },
+        { $inc: { stockCount: t.quantity }, $set: { inStock: true } },
+      );
+    } else {
+      // Find the size by name (its position may have changed since)
+      const prod = await Product.findById(t.product).select("variants");
+      const vi = (prod?.variants || []).findIndex((v) => v.trackStock && v.options?.length);
+      const idx = vi === -1 ? -1 : prod.variants[vi].options.indexOf(t.option);
+      if (idx !== -1) {
+        await Product.updateOne(
+          { _id: t.product },
+          { $inc: { [`variants.${vi}.stock.${idx}`]: t.quantity } },
+        );
+      }
+    }
+  }
+
+  if (order.couponCode) {
+    await StoreCoupon.updateOne(
+      { user: order.user, code: order.couponCode, usedCount: { $gt: 0 } },
+      { $inc: { usedCount: -1 } },
+    );
+  }
+
+  // Restocked above the alert level → products/sizes can alert again later
+  checkLowStock((order.stockTaken || []).map((t) => t.product)).catch(() => {});
 };

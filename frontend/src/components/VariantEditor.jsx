@@ -143,7 +143,7 @@ function SuggestionChips({ variantName, selected, onToggle }) {
   );
 }
 
-export default function VariantEditor({ category, variants = [], onChange }) {
+export default function VariantEditor({ category, variants = [], onChange, stockEnabled = false }) {
   const presets = PRESETS[category] || PRESETS.general;
   const usedNames = variants.map((v) => v.name.trim().toLowerCase());
   const available = presets.filter((p) => !usedNames.includes(p.toLowerCase()));
@@ -161,6 +161,17 @@ export default function VariantEditor({ category, variants = [], onChange }) {
     const fresh = items.filter((o) => !lower.includes(o.toLowerCase()));
     if (fresh.length) update(index, { options: [...current, ...fresh] });
   };
+
+  // Only one group per product can track stock
+  const toggleTrack = (index) =>
+    onChange(
+      variants.map((v, i) => ({ ...v, trackStock: i === index ? !v.trackStock : false })),
+    );
+
+  const setStock = (index, opt, val) =>
+    update(index, {
+      stock: { ...(variants[index].stock || {}), [opt]: String(val).replace(/\D/g, "") },
+    });
 
   const toggleOption = (index, opt) => {
     const current = variants[index].options;
@@ -235,28 +246,85 @@ export default function VariantEditor({ category, variants = [], onChange }) {
             onToggle={(opt) => toggleOption(vi, opt)}
           />
 
-          {/* Selected options */}
-          {variant.options.length > 0 && (
-            <div className="flex flex-wrap gap-2">
+          {/* Selected options — with a stock box when tracking stock */}
+          {variant.options.length > 0 && variant.trackStock ? (
+            <div className="grid grid-cols-2 gap-2">
               {variant.options.map((opt) => (
                 <div
                   key={opt}
-                  className="flex items-center gap-1 bg-white dark:bg-surface border border-dark-200 dark:border-gray-600 rounded-xl px-2.5 py-1"
+                  className="flex items-center gap-2 bg-white dark:bg-surface border border-dark-200 dark:border-gray-600 rounded-xl pl-3 pr-1 py-1"
                 >
-                  <span className="text-xs font-semibold text-dark dark:text-white">{opt}</span>
+                  <span className="text-xs font-semibold text-dark dark:text-white flex-1 truncate">
+                    {opt}
+                  </span>
+                  <input
+                    type="number"
+                    min="0"
+                    inputMode="numeric"
+                    value={variant.stock?.[opt] ?? ""}
+                    onChange={(e) => setStock(vi, opt, e.target.value)}
+                    placeholder="0"
+                    className="w-16 text-center rounded-lg border border-dark-200 dark:border-gray-600 bg-transparent py-1 outline-none focus:border-primary dark:text-white"
+                  />
                   <button
                     type="button"
                     onClick={() => toggleOption(vi, opt)}
-                    className="text-dark-400 hover:text-danger transition-colors"
+                    className="text-dark-400 hover:text-danger p-1"
                   >
                     <X size={10} />
                   </button>
                 </div>
               ))}
             </div>
+          ) : (
+            variant.options.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {variant.options.map((opt) => (
+                  <div
+                    key={opt}
+                    className="flex items-center gap-1 bg-white dark:bg-surface border border-dark-200 dark:border-gray-600 rounded-xl px-2.5 py-1"
+                  >
+                    <span className="text-xs font-semibold text-dark dark:text-white">{opt}</span>
+                    <button
+                      type="button"
+                      onClick={() => toggleOption(vi, opt)}
+                      className="text-dark-400 hover:text-danger transition-colors"
+                    >
+                      <X size={10} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )
           )}
 
           <OptionInput variantName={variant.name} onAdd={(items) => addOptions(vi, items)} />
+
+          {stockEnabled && variant.options.length > 0 && (
+            <div className="flex items-center justify-between gap-3 pt-1">
+              <div>
+                <p className="text-xs font-semibold text-dark dark:text-white">
+                  📦 Track stock for each {variant.name || "option"}
+                </p>
+                <p className="text-[11px] text-dark-400">
+                  Buyers can't pick an option that's sold out
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => toggleTrack(vi)}
+                className={`w-10 h-5 rounded-full relative flex-shrink-0 transition-colors ${
+                  variant.trackStock ? "bg-primary" : "bg-gray-200 dark:bg-gray-700"
+                }`}
+              >
+                <div
+                  className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${
+                    variant.trackStock ? "translate-x-5" : "translate-x-0.5"
+                  }`}
+                />
+              </button>
+            </div>
+          )}
 
           {variant.name.trim() && variant.options.length === 0 && (
             <p className="text-[11px] text-warning">

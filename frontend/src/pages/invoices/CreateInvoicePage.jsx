@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Plus,
@@ -15,10 +15,11 @@ import {
   Zap,
   Truck,
   Camera,
+  Package,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import dayjs from "dayjs";
-import { invoiceAPI, customerAPI } from "../../services/api.js";
+import { invoiceAPI, customerAPI, productAPI } from "../../services/api.js";
 
 const fmt = (n) => "₦" + (n || 0).toLocaleString("en-NG");
 
@@ -707,6 +708,18 @@ export default function CreateInvoicePage() {
   const [parkName, setParkName] = useState("");
   const [deliveryFee, setDeliveryFee] = useState(0);
   const [productPhotos, setProductPhotos] = useState([]);
+  const [productPickerFor, setProductPickerFor] = useState(null); // item index
+  const [productSearch, setProductSearch] = useState("");
+
+  const { data: productsData } = useQuery({
+    queryKey: ["products-picker"],
+    queryFn: () => productAPI.getAll({ limit: 500 }).then((r) => r.data),
+    enabled: productPickerFor !== null,
+    staleTime: 60 * 1000,
+  });
+  const pickerProducts = (productsData?.products || []).filter((p) =>
+    p.name?.toLowerCase().includes(productSearch.trim().toLowerCase()),
+  );
 
   const compressImage = (file) =>
     new Promise((resolve) => {
@@ -834,6 +847,26 @@ export default function CreateInvoicePage() {
     setItems(a);
   };
 
+  // Link a line to a product — paid invoice takes it out of stock
+  const pickProduct = (p) => {
+    const a = [...items];
+    a[productPickerFor] = {
+      ...a[productPickerFor],
+      name: p.name,
+      unitPrice: p.price || 0,
+      product: p._id,
+      stockCount: p.stockCount ?? null,
+    };
+    setItems(a);
+    setProductPickerFor(null);
+    setProductSearch("");
+  };
+  const unlinkProduct = (i) => {
+    const a = [...items];
+    a[i] = { ...a[i], product: null, stockCount: null };
+    setItems(a);
+  };
+
   const submit = (isDraft = false) => {
     if (!customer) return toast.error("Please select a customer");
     if (items.some((i) => !i.name.trim()))
@@ -864,7 +897,7 @@ export default function CreateInvoicePage() {
 
     createInvoice({
       customer: customer._id,
-      items,
+      items: items.map(({ stockCount, ...it }) => it),
       invoiceDate,
       dueDate:
         isInstantPaid || isTransferPending || isDeclined ? undefined : dueDate,
@@ -906,6 +939,22 @@ export default function CreateInvoicePage() {
           <p className="text-xs text-gray-400">Fill in the details below</p>
         </div>
       </div>
+
+      {mode === "standard" && (
+        <div className="px-4 py-3 bg-primary-light dark:bg-primary/10 rounded-2xl">
+          <p className="text-xs text-dark-500 dark:text-gray-300">
+            📄 For WhatsApp orders, deliveries and pay-later customers. Customer
+            paying right now in your shop?{" "}
+            <Link
+              to="/dashboard/sales?new=1"
+              className="text-primary font-semibold hover:underline"
+            >
+              Record a sale
+            </Link>{" "}
+            instead.
+          </p>
+        </div>
+      )}
 
       {/* Mode toggle */}
       <div className="flex gap-2 bg-gray-100 dark:bg-gray-800 p-1 rounded-2xl">
@@ -1041,7 +1090,72 @@ export default function CreateInvoicePage() {
             </div>
           )}
 
+          {/* Product Picker Modal */}
+          {productPickerFor !== null && (
+            <div
+              className="modal-overlay"
+              onClick={() => setProductPickerFor(null)}
+            >
+              <div className="modal-box" onClick={(e) => e.stopPropagation()}>
+                <div className="p-4 border-b border-gray-100 dark:border-white/5 flex items-center gap-3">
+                  <Search size={16} className="text-gray-400" />
+                  <input
+                    autoFocus
+                    value={productSearch}
+                    onChange={(e) => setProductSearch(e.target.value)}
+                    placeholder="Search your products..."
+                    className="flex-1 outline-none bg-transparent text-sm dark:text-white"
+                  />
+                  <button onClick={() => setProductPickerFor(null)}>
+                    <X size={18} className="text-gray-400" />
+                  </button>
+                </div>
+                <div className="max-h-80 overflow-y-auto divide-y divide-gray-50 dark:divide-white/5">
+                  {pickerProducts.map((p) => (
+                    <button
+                      key={p._id}
+                      onClick={() => pickProduct(p)}
+                      className="w-full flex items-center gap-3 p-3 hover:bg-gray-50 dark:hover:bg-white/5 text-left transition-colors"
+                    >
+                      {p.images?.[0] ? (
+                        <img
+                          src={p.images[0]}
+                          alt=""
+                          className="w-10 h-10 rounded-lg object-cover flex-shrink-0"
+                        />
+                      ) : (
+                        <div className="w-10 h-10 rounded-lg bg-gray-100 dark:bg-white/5 flex items-center justify-center flex-shrink-0">
+                          <Package size={16} className="text-dark-400" />
+                        </div>
+                      )}
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-semibold dark:text-white truncate">
+                          {p.name}
+                        </p>
+                        <p className="text-xs text-dark-400">
+                          {fmt(p.price)}
+                          {p.stockCount != null && ` · ${p.stockCount} in stock`}
+                        </p>
+                      </div>
+                      {p.stockCount === 0 && (
+                        <span className="text-[10px] font-bold text-danger flex-shrink-0">
+                          Sold out
+                        </span>
+                      )}
+                    </button>
+                  ))}
+                  {pickerProducts.length === 0 && (
+                    <div className="p-6 text-center text-sm text-gray-400">
+                      {productsData ? "No products found" : "Loading..."}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Items */}
+          <div className="card space-y-3"></div>
           <div className="card space-y-3">
             <div className="flex items-center justify-between">
               <label className="label mb-0">Items *</label>
@@ -1064,6 +1178,14 @@ export default function CreateInvoicePage() {
                     placeholder="Item name *"
                     className="input flex-1 py-2"
                   />
+                  <button
+                    type="button"
+                    onClick={() => setProductPickerFor(i)}
+                    className="p-2 rounded-lg border border-dark-200 dark:border-gray-600 text-dark-400 hover:text-primary hover:border-primary transition-colors"
+                    title="Pick from your products"
+                  >
+                    <Package size={15} />
+                  </button>
                   {items.length > 1 && (
                     <button
                       onClick={() => removeItem(i)}
@@ -1073,6 +1195,28 @@ export default function CreateInvoicePage() {
                     </button>
                   )}
                 </div>
+                {item.product && (
+                  <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-primary-light dark:bg-primary/10">
+                    <p className="text-[11px] font-semibold text-primary truncate">
+                      📦 From your products
+                      {item.stockCount != null && ` · ${item.stockCount} in stock`}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => unlinkProduct(i)}
+                      className="text-[11px] text-dark-400 hover:text-danger flex-shrink-0"
+                    >
+                      Unlink
+                    </button>
+                  </div>
+                )}
+                {item.product &&
+                  item.stockCount != null &&
+                  Number(item.quantity) > item.stockCount && (
+                    <p className="text-[11px] font-semibold text-danger">
+                      ⚠️ Only {item.stockCount} left in stock
+                    </p>
+                  )}
                 <input
                   value={item.description}
                   onChange={(e) => updateItem(i, "description", e.target.value)}

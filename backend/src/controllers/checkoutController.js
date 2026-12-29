@@ -6,6 +6,8 @@ import User from "../models/User.js";
 import { asyncHandler, AppError } from "../utils/appError.js";
 import { NIGERIA_STATES } from "../utils/nigeriaStates.js";
 import { activeDomainFor } from "./domainController.js";
+import { optionStock } from "../utils/variantStock.js";
+import { storeClosedInfo } from "../utils/storeStatus.js";
 import {
   platformFeeRate,
   passPaystackFee,
@@ -18,6 +20,7 @@ import {
   markOrderPaid,
   notifyCustomerStatus,
   normalizePhone,
+  restoreOrderStock,
 } from "../services/checkoutService.js";
 
 const getOrCreateSettings = async (userId) => {
@@ -185,6 +188,9 @@ export const initializeCheckout = asyncHandler(async (req, res) => {
 
   const owner = await User.findOne({ storeName, storeActive: true });
   if (!owner) throw new AppError("Store not found", 404);
+  if (storeClosedInfo(owner)) {
+    throw new AppError("This store is closed right now. Please check back later.", 400);
+  }
   const s = await CheckoutSettings.findOne({ user: owner._id });
   if (!isReady(s)) throw new AppError("This store doesn't accept online payment yet", 400);
 
@@ -232,6 +238,37 @@ export const initializeCheckout = asyncHandler(async (req, res) => {
       image: p.images?.[0],
       attributes: variants,
     });
+  }
+
+  // Same product in several cart lines (e.g. two sizes): check the totals too
+  const perProduct = new Map();
+  const perOption = new Map();
+  for (const it of orderItems) {
+    const p = byId.get(String(it.product));
+    const pid = String(p._id);
+    perProduct.set(pid, (perProduct.get(pid) || 0) + it.quantity);
+
+    const os = optionStock(p, it.attributes);
+    if (os) {
+      if (os.idx === -1) throw new AppError(`Please choose a ${os.group} for ${p.name}`, 400);
+      const key = `${pid}|${os.idx}`;
+      const want = (perOption.get(key) || 0) + it.quantity;
+      perOption.set(key, want);
+      if (want > os.left) {
+        throw new AppError(
+          os.left > 0
+            ? `Only ${os.left} left in ${os.group} ${os.option} — ${p.name}`
+            : `${p.name}: ${os.group} ${os.option} is sold out`,
+          400,
+        );
+      }
+    }
+  }
+  for (const [pid, want] of perProduct) {
+    const p = byId.get(pid);
+    if (p.stockCount !== null && p.stockCount !== undefined && want > p.stockCount) {
+      throw new AppError(`Only ${p.stockCount} ${p.name} left in stock`, 400);
+    }
   }
 
   const subtotal = orderItems.reduce((sum, i) => sum + i.total, 0);
@@ -404,17 +441,29 @@ export const resumeCheckout = asyncHandler(async (req, res) => {
   const fresh = await markOrderPaid(order.paystackRef).catch(() => null);
   if (fresh?.paymentStatus === "paid") return res.json({ success: true, paid: true });
 
-  const owner = await User.findOne({ _id: order.user, storeActive: true }).select("storeName businessName");
+  const owner = await User.findOne({ _id: order.user, storeActive: true }).select(
+    "storeName businessName storeClosed storeClosedReason storeClosedMessage storeReopenAt",
+  );
   if (!owner) throw new AppError("This store is not available", 404);
+  if (storeClosedInfo(owner)) {
+    throw new AppError("This store is closed right now. Please check back later.", 400);
+  }
   const s = await CheckoutSettings.findOne({ user: order.user });
   if (!isReady(s)) throw new AppError("This store doesn't accept online payment right now", 400);
 
   // Make sure everything is still available (price stays what the customer saw)
   for (const item of order.items) {
-    const p = item.product ? await Product.findById(item.product).select("isActive inStock stockCount name") : null;
+    const p = item.product ? await Product.findById(item.product).select("isActive inStock stockCount name variants") : null;
     if (!p || !p.isActive || !p.inStock) throw new AppError(`${item.name} is no longer available`, 400);
     if (p.stockCount !== null && p.stockCount !== undefined && item.quantity > p.stockCount) {
       throw new AppError(`Only ${p.stockCount} ${item.name} left in stock`, 400);
+    }
+    const os = optionStock(p, item.attributes);
+    if (os && (os.idx === -1 || item.quantity > os.left)) {
+      throw new AppError(
+        `${item.name}${os.option ? ` (${os.group} ${os.option})` : ""} is no longer available in that quantity`,
+        400,
+      );
     }
   }
 
@@ -503,5 +552,8 @@ export const updateStoreOrderStatus = asyncHandler(async (req, res) => {
   await order.save();
 
   notifyCustomerStatus(order, status).catch(() => {});
+  if (status === "cancelled") {
+    restoreOrderStock(order._id).catch((e) => console.error("Restore stock failed:", e.message));
+  }
   res.json({ success: true, order });
 });

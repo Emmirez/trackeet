@@ -204,6 +204,7 @@ export default function StoreProductModal({
   storeName,
   allProducts,
   onSelectProduct,
+  storeClosed = false,
 }) {
   const [quantity, setQuantity] = useState(1);
   const [bookingDate, setBookingDate] = useState("");
@@ -221,7 +222,8 @@ export default function StoreProductModal({
     // Groups with only one option (e.g. one colour) are picked automatically
     const auto = {};
     (Array.isArray(product?.variants) ? product.variants : []).forEach((v) => {
-      if (v.options?.length === 1) auto[v.name] = v.options[0];
+      const soldOut = v.trackStock && (Number(v.stock?.[0]) || 0) <= 0;
+      if (v.options?.length === 1 && !soldOut) auto[v.name] = v.options[0];
     });
     setSelectedVariants(auto);
     setQuantity(1);
@@ -296,13 +298,25 @@ export default function StoreProductModal({
     return acc;
   }, []);
 
+  // Stock per option (one group, e.g. Shoe Size)
+  const tracked = variantList.find((v) => v.trackStock && v.options?.length);
+  const leftFor = (option) => {
+    if (!tracked) return null;
+    const i = tracked.options.indexOf(option);
+    return i === -1 ? 0 : Math.max(0, Number(tracked.stock?.[i]) || 0);
+  };
+
   const showVariants =
     variantList.length > 0 && !NO_VARIANT_CATEGORIES.includes(category);
 
   // One-option groups are chosen for the buyer
   const autoPicked = Object.fromEntries(
     variantList
-      .filter((v) => v.options?.length === 1)
+      .filter(
+        (v) =>
+          v.options?.length === 1 &&
+          !(tracked?.name === v.name && leftFor(v.options[0]) === 0),
+      )
       .map((v) => [v.name, v.options[0]]),
   );
 
@@ -320,6 +334,12 @@ export default function StoreProductModal({
     ...autoPicked,
     ...Object.fromEntries(Object.entries(selectedVariants).filter(([, v]) => v)),
   };
+
+  // Most the buyer can take: what's left in the chosen size, or the product total
+  const pickedTracked = tracked ? chosenVariants[tracked.name] : null;
+  const maxQty = pickedTracked
+    ? leftFor(pickedTracked)
+    : product.stockCount ?? Infinity;
 
   // Stops the action and points the buyer to the missing choice
   const missingVariant = () => {
@@ -487,7 +507,7 @@ export default function StoreProductModal({
           </div>
 
           {/* Action button */}
-          {product.inStock && product.whatsappOrderable ? (
+          {product.inStock && product.whatsappOrderable && !storeClosed ? (
             <div className="space-y-3">
               {/* Booking date/time — beauty & home services */}
               {["beauty", "home_services"].includes(category) && (
@@ -533,28 +553,45 @@ export default function StoreProductModal({
                           )}
                         </p>
                         <div className="flex gap-2 flex-wrap">
-                          {variant.options.map((option) => (
-                            <button
-                              key={option}
-                              onClick={() =>
-                                setSelectedVariants((prev) => ({
-                                  ...prev,
-                                  [variant.name]:
-                                    prev[variant.name] === option
-                                      ? null
-                                      : option,
-                                }))
-                              }
-                              className={`px-3 py-1.5 rounded-xl text-sm font-semibold border-2 transition-all ${
-                                selectedVariants[variant.name] === option
-                                  ? "border-purple-600 bg-purple-600 text-white"
-                                  : "border-gray-200 bg-white text-gray-700 hover:border-purple-400"
-                              }`}
-                            >
-                              {option}
-                            </button>
-                          ))}
+                          {variant.options.map((option) => {
+                            const left =
+                              tracked?.name === variant.name ? leftFor(option) : null;
+                            const soldOut = left === 0;
+                            return (
+                              <button
+                                key={option}
+                                disabled={soldOut}
+                                title={soldOut ? "Sold out" : undefined}
+                                onClick={() => {
+                                  setSelectedVariants((prev) => ({
+                                    ...prev,
+                                    [variant.name]:
+                                      prev[variant.name] === option ? null : option,
+                                  }));
+                                  if (left !== null)
+                                    setQuantity((q) => Math.min(q, Math.max(1, left)));
+                                }}
+                                className={`px-3 py-1.5 rounded-xl text-sm font-semibold border-2 transition-all ${
+                                  soldOut
+                                    ? "border-gray-100 bg-gray-50 text-gray-300 line-through cursor-not-allowed"
+                                    : selectedVariants[variant.name] === option
+                                      ? "border-purple-600 bg-purple-600 text-white"
+                                      : "border-gray-200 bg-white text-gray-700 hover:border-purple-400"
+                                }`}
+                              >
+                                {option}
+                              </button>
+                            );
+                          })}
                         </div>
+                        {tracked?.name === variant.name &&
+                          selectedVariants[variant.name] &&
+                          leftFor(selectedVariants[variant.name]) <= 5 && (
+                            <p className="text-xs font-bold text-red-500 mt-1.5">
+                              🔥 Only {leftFor(selectedVariants[variant.name])} left in{" "}
+                              {selectedVariants[variant.name]}
+                            </p>
+                          )}
                       </div>
                     ))}
                   </div>
@@ -581,7 +618,8 @@ export default function StoreProductModal({
                       {quantity}
                     </span>
                     <button
-                      onClick={() => setQuantity((q) => q + 1)}
+                      onClick={() => setQuantity((q) => Math.min(maxQty, q + 1))}
+                      disabled={quantity >= maxQty}
                       className="w-8 h-8 bg-white border-2 border-gray-200 rounded-xl flex items-center justify-center text-lg font-bold text-gray-600 hover:border-primary hover:text-primary transition-colors"
                     >
                       +
@@ -698,12 +736,19 @@ export default function StoreProductModal({
               </button>
             </div>
           ) : (
-            <button
-              onClick={onContact}
-              className="w-full flex items-center justify-center gap-3 bg-purple-600 hover:bg-purple-700 text-white py-4 rounded-2xl font-bold text-base transition-colors"
-            >
-              <MessageCircle size={20} /> Chat with Seller
-            </button>
+            <div className="space-y-2">
+              {storeClosed && (
+                <p className="text-sm text-center text-amber-700 bg-amber-50 rounded-2xl py-2.5 px-3 font-semibold">
+                  🏪 This store is closed right now — you can still chat with the seller.
+                </p>
+              )}
+              <button
+                onClick={onContact}
+                className="w-full flex items-center justify-center gap-3 bg-purple-600 hover:bg-purple-700 text-white py-4 rounded-2xl font-bold text-base transition-colors"
+              >
+                <MessageCircle size={20} /> Chat with Seller
+              </button>
+            </div>
           )}
           {/* Reviews Section */}
           <div className="border-t border-gray-100 pt-4 space-y-4">

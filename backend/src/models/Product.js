@@ -17,6 +17,7 @@ const productSchema = new mongoose.Schema(
     stockCount: { type: Number, default: null }, // null = unlimited
     lowStockAlert: { type: Number, default: null }, // null = use the store default
     lowStockNotifiedAt: { type: Date, default: null }, // set once an alert is sent; cleared on restock
+    lowStockOptions: [{ type: String }], // sizes already alerted (stock per option); cleared on restock
 
     // Status flags
     isActive: { type: Boolean, default: true },
@@ -34,6 +35,8 @@ const productSchema = new mongoose.Schema(
       {
         name: { type: String, required: true }, // e.g. "Color", "Size"
         options: [{ type: String }], // e.g. ["Red", "Blue", "Black"]
+        trackStock: { type: Boolean, default: false }, // stock per option (one group per product)
+        stock: [{ type: Number }], // same order as options
       },
     ],
 

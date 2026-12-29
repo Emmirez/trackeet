@@ -5,6 +5,8 @@ import User from "../models/User.js";
 import WhatsAppSettings from "../models/WhatsAppSettings.js";
 import Review from "../models/Review.js";
 import { logActivity } from "../utils/activityLogger.js";
+import { normalizeVariants } from "../utils/variantStock.js";
+import { storeClosedInfo } from "../utils/storeStatus.js";
 
 const PLAN_LIMITS = {
   free: { products: 10 },
@@ -78,6 +80,8 @@ export const createProduct = asyncHandler(async (req, res) => {
     }
   }
 
+  const nv = normalizeVariants(variants);
+
   const product = await Product.create({
     user: req.user._id,
     name: name.trim(),
@@ -85,8 +89,13 @@ export const createProduct = asyncHandler(async (req, res) => {
     price: parseFloat(price),
     comparePrice: comparePrice ? parseFloat(comparePrice) : null,
     category,
-    inStock: inStock !== undefined ? inStock : true,
-    stockCount: stockCount === "" || stockCount == null ? null : Number(stockCount),
+    inStock: nv.total !== null ? nv.total > 0 : inStock !== undefined ? inStock : true,
+    stockCount:
+      nv.total !== null
+        ? nv.total
+        : stockCount === "" || stockCount == null
+          ? null
+          : Number(stockCount),
     lowStockAlert: lowStockAlert === "" || lowStockAlert == null ? null : Number(lowStockAlert),
     isFeatured: isFeatured || false,
     isTrending: isTrending || false,
@@ -95,7 +104,7 @@ export const createProduct = asyncHandler(async (req, res) => {
     attributes: attributes || {},
     tags: Array.isArray(tags) ? tags : tags ? [tags] : [],
     whatsappOrderable: whatsappOrderable !== false,
-    variants: variants || [],
+    variants: nv.variants,
   });
 
   await logActivity({
@@ -140,9 +149,28 @@ export const updateProduct = asyncHandler(async (req, res) => {
   allowed.forEach((f) => {
     if (req.body[f] !== undefined) product[f] = req.body[f];
   });
+
+  // Stock per option → the total is the sum of the options
+  if (req.body.variants !== undefined) {
+    const nv = normalizeVariants(req.body.variants);
+    product.variants = nv.variants;
+    if (nv.total !== null) {
+      product.stockCount = nv.total;
+      product.inStock = nv.total > 0;
+    }
+  }
   // Restocked above the alert level → allow a new low-stock alert later
   const alertLevel = product.lowStockAlert ?? req.user.lowStockThreshold ?? 3;
   if (product.stockCount === null || product.stockCount > alertLevel) product.lowStockNotifiedAt = null;
+
+  // Sizes restocked above the alert level can alert again later
+  const tg = (product.variants || []).find((v) => v.trackStock && v.options?.length);
+  product.lowStockOptions = tg
+    ? (product.lowStockOptions || []).filter((o) => {
+        const i = tg.options.indexOf(o);
+        return i !== -1 && (Number(tg.stock?.[i]) || 0) <= alertLevel;
+      })
+    : [];
   await product.save();
 
   await logActivity({
@@ -225,9 +253,15 @@ export const getStorefront = asyncHandler(async (req, res) => {
   const { storeName } = req.params;
 
   const owner = await User.findOne({ storeName, storeActive: true }).select(
-    "firstName lastName businessName businessLogo businessAddress phone businessCategory storeName storeTheme storePrimaryColor storeFont storeBannerImage businessHours subscriptionPlan socialLinks  alwaysOpen  aboutUs termsAndConditions refundPolicy contactEmail contactPhones plan metaPixelId",
+    "firstName lastName businessName businessLogo businessAddress phone businessCategory storeName storeTheme storePrimaryColor storeFont storeBannerImage businessHours subscriptionPlan socialLinks  alwaysOpen  aboutUs termsAndConditions refundPolicy contactEmail contactPhones plan metaPixelId storeClosed storeClosedReason storeClosedMessage storeReopenAt",
   );
   if (!owner) throw new AppError("Store not found", 404);
+
+  // Closed by the owner? (reopen date passed → open again)
+  const closed = storeClosedInfo(owner);
+  if (!closed && owner.storeClosed) {
+    User.updateOne({ _id: owner._id }, { $set: { storeClosed: false, storeReopenAt: null } }).catch(() => {});
+  }
 
   const [reviewStats, totalOrders] = await Promise.all([
     Review.aggregate([
@@ -300,6 +334,7 @@ export const getStorefront = asyncHandler(async (req, res) => {
         totalReviews,
       },
       verified: !!owner.plan && owner.plan !== "free", // paid plans get the Verified badge
+      closed, // null when open
     },
     products,
     featured,

@@ -29,10 +29,26 @@ export default function LowStockCard({ products = [] }) {
     onError: (e) => toast.error(e.response?.data?.message || "Couldn't save"),
   });
 
+  // One line per low product — or per low size when the product tracks stock per option
   const low = products
     .filter((p) => p.isActive && p.stockCount !== null && p.stockCount !== undefined)
-    .filter((p) => p.stockCount <= (p.lowStockAlert ?? storeLevel))
-    .sort((a, b) => a.stockCount - b.stockCount);
+    .flatMap((p) => {
+      const lvl = p.lowStockAlert ?? storeLevel;
+      const g = (p.variants || []).find((v) => v.trackStock && v.options?.length);
+      if (g) {
+        return g.options
+          .map((o, i) => ({
+            key: `${p._id}-${o}`,
+            name: `${p.name} · ${o}`,
+            stock: Math.max(0, Number(g.stock?.[i]) || 0),
+          }))
+          .filter((r) => r.stock <= lvl);
+      }
+      return p.stockCount <= lvl
+        ? [{ key: p._id, name: p.name, stock: p.stockCount }]
+        : [];
+    })
+    .sort((a, b) => a.stock - b.stock);
 
   const changed = level !== "" && Number(level) !== storeLevel;
 
@@ -47,15 +63,15 @@ export default function LowStockCard({ products = [] }) {
 
       {low.length > 0 ? (
         <div className="space-y-2">
-          {low.map((p) => (
-            <div key={p._id} className="flex items-center justify-between">
-              <p className="text-sm text-dark dark:text-white truncate flex-1">{p.name}</p>
+          {low.map((r) => (
+            <div key={r.key} className="flex items-center justify-between">
+              <p className="text-sm text-dark dark:text-white truncate flex-1">{r.name}</p>
               <span
                 className={`text-xs font-bold px-2 py-0.5 rounded-full ml-2 flex-shrink-0 ${
-                  p.stockCount <= 0 ? "bg-dark text-white" : "text-danger bg-danger-light"
+                  r.stock <= 0 ? "bg-dark text-white" : "text-danger bg-danger-light"
                 }`}
               >
-                {p.stockCount <= 0 ? "Out of stock" : `${p.stockCount} left`}
+                {r.stock <= 0 ? "Sold out" : `${r.stock} left`}
               </span>
             </div>
           ))}

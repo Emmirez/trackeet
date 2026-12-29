@@ -28,6 +28,7 @@ import {
 import StoreProductModal from "./components/StoreProductModal.jsx";
 import { X, ExternalLink } from "lucide-react";
 import StoreBanner from "./components/StoreBanner.jsx";
+import StoreClosedBanner from "./components/StoreClosedBanner.jsx";
 import { CheckoutProvider } from "./components/CheckoutContext.jsx";
 import {
   WishlistProvider,
@@ -167,7 +168,17 @@ function StoreContent({
       : `${window.location.origin}/product/${product._id}`;
   };
 
+  // Store closed by the owner → no ordering, just a friendly note
+  const closedToast = () =>
+    toast(
+      store.closed?.reopenAt
+        ? `We're closed right now — back on ${new Date(store.closed.reopenAt).toLocaleDateString("en-NG", { weekday: "short", day: "numeric", month: "short" })}`
+        : "We're closed right now — back soon!",
+      { icon: store.closed?.emoji || "🏪" },
+    );
+
   const handleWhatsAppOrder = (item, quantity = 1, booking = {}) => {
+    if (store.closed) return closedToast();
     // Wishlist/recently viewed keep a short copy — use the full product (with sizes)
     const product = products.find((x) => x._id === item._id) || item;
     const waPhone = getWaPhone();
@@ -309,6 +320,7 @@ function StoreContent({
   };
 
   const handleCartOrder = (cartItems, coupon) => {
+    if (store.closed) return closedToast();
     const waPhone = getWaPhone();
     if (!waPhone) return;
 
@@ -358,6 +370,17 @@ function StoreContent({
     window.addEventListener("trackeet:choose-options", open);
     return () => window.removeEventListener("trackeet:choose-options", open);
   }, [products]);
+
+  // Add to cart while closed → swap the theme's "Added" toast for the closed note
+  useEffect(() => {
+    const onClosed = () =>
+      setTimeout(() => {
+        toast.dismiss();
+        closedToast();
+      }, 0);
+    window.addEventListener("trackeet:store-closed", onClosed);
+    return () => window.removeEventListener("trackeet:store-closed", onClosed);
+  }, [store.closed]);
 
   // "View cart" from the product modal
   useEffect(() => {
@@ -425,6 +448,7 @@ function StoreContent({
         onOrder={handleWhatsAppOrder}
         onContact={handleWhatsAppContact}
         actionLabel="Order via WhatsApp"
+        storeClosed={!!store.closed}
         category={store.category}
         onShare={handleProductShare}
         onAddToCart={handleAddToCart}
@@ -435,6 +459,7 @@ function StoreContent({
         }}
       />
       <div className="pb-20">
+        <StoreClosedBanner closed={store.closed} onContact={handleWhatsAppContact} />
         <StoreBanner storeName={store.storeName} />
 
         <StoreComponent
@@ -788,6 +813,7 @@ export default function StorefrontPage({ defaultProduct }) {
     <CartProvider
       storeName={store.storeName}
       requireOptions={!NO_OPTION_CATEGORIES.includes(store.category)}
+      closed={!!store.closed}
     >
       <WishlistProvider storeName={store.storeName}>
         <Helmet>

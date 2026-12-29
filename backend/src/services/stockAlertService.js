@@ -27,25 +27,47 @@ export const checkLowStock = async (productIds = []) => {
 
   for (const [userId, items] of byOwner) {
     const owner = await User.findById(userId).select("lowStockThreshold");
-    const toAlert = [];
+    const toAlert = []; // { id, name, stock, whole }
 
     for (const p of items) {
       const level = thresholdFor(p, owner);
+      const g = (p.variants || []).find((v) => v.trackStock && v.options?.length);
+
+      if (g) {
+        // Stock per option: alert each size once, and again only after it's restocked
+        const notified = new Set(p.lowStockOptions || []);
+        const lowNow = g.options.filter((_, i) => (Number(g.stock?.[i]) || 0) <= level);
+        const fresh = lowNow.filter((o) => !notified.has(o));
+        for (const o of fresh) {
+          const left = Math.max(0, Number(g.stock?.[g.options.indexOf(o)]) || 0);
+          toAlert.push({ id: p._id, name: `${p.name} — ${g.name} ${o}`, stock: left });
+        }
+        const changed =
+          fresh.length > 0 || [...notified].some((o) => !lowNow.includes(o));
+        if (changed) {
+          await Product.updateOne({ _id: p._id }, { $set: { lowStockOptions: lowNow } });
+        }
+        continue;
+      }
+
       if (p.stockCount <= level && !p.lowStockNotifiedAt) {
-        toAlert.push(p);
+        toAlert.push({ id: p._id, name: p.name, stock: p.stockCount, whole: true });
       } else if (p.stockCount > level && p.lowStockNotifiedAt) {
         await Product.updateOne({ _id: p._id }, { $set: { lowStockNotifiedAt: null } });
       }
     }
     if (!toAlert.length) continue;
 
-    await Product.updateMany(
-      { _id: { $in: toAlert.map((p) => p._id) } },
-      { $set: { lowStockNotifiedAt: new Date() } },
-    );
+    const wholeIds = toAlert.filter((a) => a.whole).map((a) => a.id);
+    if (wholeIds.length) {
+      await Product.updateMany(
+        { _id: { $in: wholeIds } },
+        { $set: { lowStockNotifiedAt: new Date() } },
+      );
+    }
 
-    const line = (p) => (p.stockCount <= 0 ? `• ${p.name} — *out of stock*` : `• ${p.name} — *${p.stockCount} left*`);
-    const allOut = toAlert.every((p) => p.stockCount <= 0);
+    const line = (a) => (a.stock <= 0 ? `• ${a.name} — *sold out*` : `• ${a.name} — *${a.stock} left*`);
+    const allOut = toAlert.every((a) => a.stock <= 0);
     const title = allOut ? "⛔ Out of stock" : "⚠️ Low stock";
 
     // Dashboard notification
@@ -56,10 +78,10 @@ export const checkLowStock = async (productIds = []) => {
         title,
         message:
           toAlert.length === 1
-            ? `${toAlert[0].name} ${toAlert[0].stockCount <= 0 ? "is out of stock" : `has only ${toAlert[0].stockCount} left`}. Restock soon.`
-            : `${toAlert.length} products are running low: ${toAlert.map((p) => p.name).join(", ")}`,
+            ? `${toAlert[0].name} ${toAlert[0].stock <= 0 ? "is sold out" : `has only ${toAlert[0].stock} left`}. Restock soon.`
+            : `${toAlert.length} items are running low: ${toAlert.map((a) => a.name).join(", ")}`,
         link: "/dashboard/products",
-        meta: { productIds: toAlert.map((p) => p._id) },
+        meta: { productIds: [...new Set(toAlert.map((a) => String(a.id)))] },
       });
     } catch (e) {
       console.error("Low-stock notification failed:", e.message);

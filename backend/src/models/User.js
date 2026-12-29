@@ -68,6 +68,11 @@ const userSchema = new mongoose.Schema(
     },
     storeName: { type: String, unique: true, sparse: true }, // for gettrackeet.com/store/storeName
     storeActive: { type: Boolean, default: true },
+    // Owner closed the store for now (buyers can browse, not order)
+    storeClosed: { type: Boolean, default: false },
+    storeClosedReason: { type: String, default: "" }, // maintenance | restocking | holiday | unavailable
+    storeClosedMessage: { type: String, default: "" },
+    storeReopenAt: { type: Date, default: null }, // opens again by itself on this date  
     metaPixelId: { type: String, default: "" }, // Meta (Facebook/Instagram) Pixel for the store
     lowStockThreshold: { type: Number, default: 3 }, // store-wide low-stock alert level
     storeTheme: { type: String, default: "default" },

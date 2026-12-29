@@ -516,6 +516,35 @@ const handleCommerceMessage = async (msg, userId, settings) => {
 
   return null; // Not handled by commerce — fall through to standard auto-reply
 };
+//  Store closed by the owner → short notice instead of the shop bot (once every 6 hours per chat)
+const closedNotice = async (userId, phone) => {
+  const User = (await import("../models/User.js")).default;
+  const { storeClosedInfo, reopenText } = await import("../utils/storeStatus.js");
+  const owner = await User.findById(userId).select(
+    "businessName storeClosed storeClosedReason storeClosedMessage storeReopenAt",
+  );
+  const info = storeClosedInfo(owner);
+  if (!info) return { closed: false };
+
+  const mem = getMemory(userId, phone) || {};
+  if (mem.handedOff) return { closed: true, reply: null };
+  if (mem.closedNoticeAt && Date.now() - mem.closedNoticeAt < 6 * 3600 * 1000) {
+    return { closed: true, reply: null }; // already told them — let the owner reply
+  }
+  setMemory(userId, phone, { closedNoticeAt: Date.now() });
+
+  const bizName = owner.businessName || "Trackeet";
+  return {
+    closed: true,
+    reply:
+      `Hello! 👋 ${info.emoji} *${info.title}*\n\n` +
+      (info.message ? `${info.message}\n\n` : "") +
+      (info.reopenAt
+        ? `We'll be back on *${reopenText(info.reopenAt)}*.\n\n`
+        : `We'll be back soon.\n\n`) +
+      `You can still leave a message and we'll reply when we're back. 🙏\n\n_${bizName}_`,
+  };
+};
 
 //  Standard auto-reply (existing)
 const handleStandardAutoReply = async (msg, userId) => {
@@ -651,8 +680,12 @@ const handleIncomingMessage = async (sock, userId, m) => {
       msg.body?.includes("I'd like to book") ||
       msg.body?.includes("confirm availability");
 
+    let storeIsClosed = false;
     if (!isStorefrontOrder && settings.autoReply) {
-      reply = await handleCommerceMessage(msg, userId, settings);
+      const notice = await closedNotice(userId, phone);
+      storeIsClosed = notice.closed;
+      if (notice.closed) reply = notice.reply;
+      else reply = await handleCommerceMessage(msg, userId, settings);
     }
 
     // If storefront order — notify owner via socket + database notification
@@ -690,7 +723,7 @@ const handleIncomingMessage = async (sock, userId, m) => {
     }
 
     //  Standard auto-reply fallback
-    if (!reply && settings.autoReply) {
+    if (!reply && settings.autoReply && !storeIsClosed) {
       reply = await handleStandardAutoReply(msg, userId);
     }
 

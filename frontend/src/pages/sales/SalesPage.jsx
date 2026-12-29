@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import {
   ShoppingBag,
   Plus,
@@ -56,6 +56,15 @@ export default function SalesPage() {
   const [showDetail, setShowDetail] = useState(null);
   const [filterStatus, setFilterStatus] = useState("all");
   const [search, setSearch] = useState("");
+
+  // Opened from the invoice page hint → go straight to the New Sale form
+  const [searchParams, setSearchParams] = useSearchParams();
+  useEffect(() => {
+    if (searchParams.get("new") === "1") {
+      setShowAdd(true);
+      setSearchParams({}, { replace: true });
+    }
+  }, []);
 
   // Form state
   const [customerName, setCustomerName] = useState("");
@@ -269,6 +278,18 @@ export default function SalesPage() {
           <Plus size={16} /> New Sale
         </button>
       </div>
+
+      <p className="-mt-4 text-xs text-dark-400 dark:text-gray-400">
+        🛒 For walk-in customers who pay on the spot. Selling on WhatsApp or
+        getting paid later?{" "}
+        <Link
+          to="/dashboard/invoices/new"
+          className="text-primary font-semibold hover:underline"
+        >
+          Create an invoice
+        </Link>{" "}
+        instead.
+      </p>
 
       {/* Month Navigator */}
       <div className="card py-3">

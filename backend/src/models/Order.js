@@ -71,7 +71,7 @@ const orderSchema = new mongoose.Schema(
     shippedAt: { type: Date },
     deliveredAt: { type: Date },
     deliveryPhoto: { type: String },
-    deliveryMethod: { type: String, enum: ["pickup", "delivery", ""], default: "" },
+    deliveryMethod: { type: String, enum: ["pickup", "delivery", "park", ""], default: "" },
     deliveryState: { type: String },
     deliveryZone: { type: String },
     deliveryLabel: { type: String },
@@ -98,6 +98,17 @@ const orderSchema = new mongoose.Schema(
     reminderSentAt: { type: Date, default: null }, // unpaid checkout reminder sent
     abandonedAt: { type: Date, default: null }, // expired: not paid within 48 hours
     statusHistory: [{ _id: false, status: String, at: { type: Date, default: Date.now } }], // for the buyer's tracker
+    // What the payment took from stock — so a cancel puts back exactly that
+    stockTaken: [
+      {
+        _id: false,
+        product: { type: mongoose.Schema.Types.ObjectId, ref: "Product" },
+        quantity: Number,
+        option: { type: String, default: null }, // null = product total; else the tracked size, e.g. "39"
+      },
+    ],
+    stockShort: [{ type: String }], // items paid for after stock ran out (owner must refund or swap)
+    stockRestored: { type: Boolean, default: false },
   },
   { timestamps: true },
 );

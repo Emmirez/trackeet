@@ -13,6 +13,8 @@ import { triggerWebhook } from "../services/webhookService.js";
 import { uploadImage } from "../config/cloudinary.js";
 import multer from "multer";
 import dayjs from "dayjs";
+import mongoose from "mongoose";
+import { adjustStock } from "../services/stockAlertService.js";
 
 const PLAN_LIMITS = {
   free: { invoices: 5 },
@@ -20,6 +22,32 @@ const PLAN_LIMITS = {
   business: { invoices: 500 },
   enterprise: { invoices: Infinity },
 };
+
+// Paid invoice → take linked products out of stock once.
+// No longer paid (refunded / reversed) → put them back.
+const syncInvoiceStock = async (invoiceId) => {
+  const inv = await Invoice.findById(invoiceId).select("user items status stockDeducted");
+  if (!inv) return;
+  const linked = (inv.items || []).filter((i) => i.product);
+  if (!linked.length) return;
+  const paid = inv.status === "paid";
+
+  if (paid && !inv.stockDeducted) {
+    const r = await Invoice.updateOne(
+      { _id: inv._id, stockDeducted: { $ne: true } },
+      { $set: { stockDeducted: true } },
+    );
+    if (r.modifiedCount) await adjustStock(inv.user, linked, -1);
+  } else if (!paid && inv.stockDeducted) {
+    const r = await Invoice.updateOne(
+      { _id: inv._id, stockDeducted: true },
+      { $set: { stockDeducted: false } },
+    );
+    if (r.modifiedCount) await adjustStock(inv.user, linked, 1);
+  }
+};
+const syncStockSafe = (id) =>
+  syncInvoiceStock(id).catch((e) => console.error("Invoice stock update failed:", e.message));
 
 // Update delivery status
 export const updateDelivery = asyncHandler(async (req, res) => {
@@ -354,7 +382,10 @@ export const createInvoice = asyncHandler(async (req, res) => {
     user: req.user._id,
     customer,
     invoiceNumber,
-    items,
+    items: (items || []).map((i) => ({
+      ...i,
+      product: i.product && mongoose.isValidObjectId(i.product) ? i.product : null,
+    })),
     dueDate,
     discountPercent: discountPercent || 0,
     notes,
@@ -368,6 +399,7 @@ export const createInvoice = asyncHandler(async (req, res) => {
   });
 
   await invoice.populate("customer", "name phone email");
+  syncStockSafe(invoice._id);
 
   // Save payment record if money was received at creation
   if (amountPaid && amountPaid > 0) {
@@ -477,7 +509,9 @@ export const updateInvoice = asyncHandler(async (req, res) => {
       { new: true, runValidators: false },
     ).populate("customer", "name phone email");
 
-    // Reverse customer stats
+     syncStockSafe(invoice._id);
+
+    // Reverse customer stats 
     await Customer.findByIdAndUpdate(invoice.customer, {
       $inc: {
         totalSpent: -(invoice.amountPaid || 0),
@@ -530,6 +564,7 @@ export const updateInvoice = asyncHandler(async (req, res) => {
       { new: true, runValidators: false },
     ).populate("customer", "name phone email");
 
+    syncStockSafe(invoice._id);
     return res.json({ success: true, invoice: updated });
   }
 
@@ -564,6 +599,7 @@ export const updateInvoice = asyncHandler(async (req, res) => {
       $inc: { totalSpent: paid, outstandingBalance: -paid },
     }).catch(() => {});
 
+    syncStockSafe(invoice._id);
     return res.json({ success: true, invoice: updated });
   }
 
@@ -574,6 +610,7 @@ export const updateInvoice = asyncHandler(async (req, res) => {
     { new: true, runValidators: false },
   ).populate("customer", "name phone email");
 
+  syncStockSafe(invoice._id);
   res.json({ success: true, invoice: updated });
 });
 
@@ -584,6 +621,12 @@ export const deleteInvoice = asyncHandler(async (req, res) => {
   });
 
   if (!invoice) throw new AppError("Invoice not found", 404);
+  if (invoice.stockDeducted) {
+    const linked = (invoice.items || []).filter((i) => i.product);
+    adjustStock(invoice.user, linked, 1).catch((e) =>
+      console.error("Invoice delete stock update failed:", e.message),
+    );
+  }
   await logActivity({
     userId: req.user._id,
     action: "Deleted invoice",
@@ -631,6 +674,7 @@ export const markPaid = asyncHandler(async (req, res) => {
   }
 
   await invoice.save();
+  syncStockSafe(invoice._id);
 
   await Payment.create({
     user: req.user._id,

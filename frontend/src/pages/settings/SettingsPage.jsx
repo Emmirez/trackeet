@@ -27,6 +27,7 @@ import toast from "react-hot-toast";
 import { authAPI } from "../../services/api.js";
 import CustomDomainTab from "./CustomDomainTab.jsx";
 import MetaPixelCard from "./MetaPixelCard.jsx";
+import StoreStatusCard from "./StoreStatusCard.jsx";
 import { Globe } from "lucide-react";
 
 function BusinessTab({
@@ -1410,6 +1411,7 @@ export default function SettingsPage() {
       )}
       {activeTab === "store" && (
         <div className="space-y-4">
+          <StoreStatusCard />
           <StoreInfoTab
             user={data?.user || user}
             updateUser={updateUser}

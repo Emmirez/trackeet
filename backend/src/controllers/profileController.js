@@ -65,11 +65,32 @@ export const updateProfile = asyncHandler(async (req, res) => {
     "refundPolicy",
     "contactEmail",
     "contactPhones",
+    "storeClosed",
+    "storeClosedReason",
+    "storeClosedMessage",
+    "storeReopenAt",
   ];
   const updates = {};
   fields.forEach((f) => {
     if (req.body[f] !== undefined) updates[f] = req.body[f];
   });
+
+  // Store open / closed
+  if (updates.storeClosed !== undefined) updates.storeClosed = !!updates.storeClosed;
+  if (
+    updates.storeClosedReason !== undefined &&
+    !["", "maintenance", "restocking", "holiday", "unavailable"].includes(updates.storeClosedReason)
+  ) {
+    updates.storeClosedReason = "";
+  }
+  if (updates.storeClosedMessage !== undefined) {
+    updates.storeClosedMessage = String(updates.storeClosedMessage || "").trim().slice(0, 200);
+  }
+  if (updates.storeReopenAt !== undefined) {
+    const d = updates.storeReopenAt ? new Date(updates.storeReopenAt) : null;
+    updates.storeReopenAt = d && !isNaN(d) && d > new Date() ? d : null;
+  }
+  if (updates.storeClosed === false) updates.storeReopenAt = null;
 
   // Auto-generate storeName if businessName changed and no storeName provided
   if (req.body.businessName && !req.body.storeName) {

@@ -2,7 +2,7 @@ import { createContext, useContext, useState, useEffect } from "react";
 
 const CartContext = createContext();
 
-export function CartProvider({ children, storeName, requireOptions = false }) {
+export function CartProvider({ children, storeName, requireOptions = false, closed = false }) {
   const storageKey = `cart_${storeName}`;
 
   const [items, setItems] = useState(() => {
@@ -28,6 +28,11 @@ export function CartProvider({ children, storeName, requireOptions = false }) {
   const lineOf = (i) => i.lineId || i._id;
 
   const addItem = (product, quantity = 1, variants = {}) => {
+    // Store closed by the owner → nothing is added
+    if (closed) {
+      window.dispatchEvent(new Event("trackeet:store-closed"));
+      return false;
+    }
     const groups = Array.isArray(product.variants) ? product.variants : [];
 
     // One-option groups (e.g. a single colour) are filled in automatically
@@ -47,17 +52,27 @@ export function CartProvider({ children, storeName, requireOptions = false }) {
       );
       return false;
     }
+    // Don't add more than what's left (chosen size, or the product total)
+    const tracked = groups.find((v) => v.trackStock && v.options?.length);
+    let maxQty = product.stockCount ?? null;
+    if (tracked && variants[tracked.name]) {
+      const i = tracked.options.indexOf(variants[tracked.name]);
+      maxQty = i === -1 ? 0 : Math.max(0, Number(tracked.stock?.[i]) || 0);
+    }
+    if (maxQty === 0) return false;
+    const cap = (n) => (maxQty !== null ? Math.min(maxQty, n) : n);
+
     const lineId = vk ? `${product._id}__${vk}` : product._id;
     setItems((prev) => {
       const exists = prev.find((i) => lineOf(i) === lineId);
       if (exists) {
         return prev.map((i) =>
-          lineOf(i) === lineId ? { ...i, quantity: i.quantity + quantity } : i,
+          lineOf(i) === lineId ? { ...i, quantity: cap(i.quantity + quantity) } : i,
         );
       }
       return [
         ...prev,
-        { ...product, lineId, variants: vk ? variants : undefined, quantity },
+        { ...product, lineId, variants: vk ? variants : undefined, quantity: cap(quantity), maxQty },
       ];
     });
   };
@@ -70,7 +85,11 @@ export function CartProvider({ children, storeName, requireOptions = false }) {
   const updateQuantity = (lineId, quantity) => {
     if (quantity < 1) return removeItem(lineId);
     setItems((prev) =>
-      prev.map((i) => (lineOf(i) === lineId ? { ...i, quantity } : i)),
+      prev.map((i) =>
+        lineOf(i) === lineId
+          ? { ...i, quantity: i.maxQty != null ? Math.min(i.maxQty, quantity) : quantity }
+          : i,
+      ),
     );
   };
 

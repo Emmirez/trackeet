@@ -4,6 +4,7 @@ const itemSchema = new mongoose.Schema(
   {
     name: { type: String, required: true },
     description: { type: String },
+    product: { type: mongoose.Schema.Types.ObjectId, ref: "Product", default: null }, // linked product (stock)
     quantity: { type: Number, required: true, min: 1 },
     unitPrice: { type: Number, required: true, min: 0 },
     total: { type: Number, default: 0 },
@@ -85,6 +86,7 @@ const invoiceSchema = new mongoose.Schema(
     whatsappSent: { type: Boolean, default: false },
     whatsappSentAt: { type: Date },
     productPhotos: [{ type: String }],
+    stockDeducted: { type: Boolean, default: false }, // stock already taken for this invoice
     delivery: {
       type: deliverySchema,
       default: () => ({ enabled: false, status: "pending" }),

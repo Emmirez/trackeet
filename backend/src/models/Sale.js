@@ -37,6 +37,8 @@ const saleSchema = new mongoose.Schema(
     paymentDate: { type: Date, default: null },
     notes: { type: String },
     whatsappSent: { type: Boolean, default: false },
+    invoice: { type: mongoose.Schema.Types.ObjectId, ref: "Invoice", default: null }, // created from invoice
+    stockFromInvoice: { type: Boolean, default: false }, // invoice handles stock — sale never touches it
     refundedAt: { type: Date },
     refundReason: { type: String },
   },

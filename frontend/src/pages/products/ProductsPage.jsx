@@ -859,7 +859,14 @@ export default function ProductsPage() {
       whatsappOrderable: p.whatsappOrderable,
       tags: (p.tags || []).join(", "),
       attributes: p.attributes || {},
-      variants: p.variants || [],
+      variants: (p.variants || []).map((v) => ({
+        name: v.name,
+        options: v.options || [],
+        trackStock: !!v.trackStock,
+        stock: Object.fromEntries(
+          (v.options || []).map((o, i) => [o, v.stock?.[i] ?? ""]),
+        ),
+      })),
     });
     setImages(p.images || []);
     setShowAdd(true);
@@ -911,10 +918,14 @@ export default function ProductsPage() {
       .map((v) => {
         const opts = [...new Set((v.options || []).map((o) => String(o).trim()).filter(Boolean))];
         const allNumbers = opts.length > 0 && opts.every((o) => /^\d+(\.\d+)?$/.test(o));
+        const sorted = allNumbers ? opts.sort((a, b) => parseFloat(a) - parseFloat(b)) : opts;
         return {
-          ...v,
           name: v.name.trim(),
-          options: allNumbers ? opts.sort((a, b) => parseFloat(a) - parseFloat(b)) : opts,
+          options: sorted,
+          trackStock: !!v.trackStock,
+          stock: v.trackStock
+            ? sorted.map((o) => Math.max(0, parseInt(v.stock?.[o], 10) || 0))
+            : [],
         };
       })
       .filter((v) => v.name && v.options.length > 0);
@@ -930,11 +941,21 @@ export default function ProductsPage() {
       seen.add(key);
     }
 
+    const trackedGroup = cleanVariants.find((v) => v.trackStock);
+    const trackedTotal = trackedGroup
+      ? trackedGroup.stock.reduce((s, n) => s + n, 0)
+      : null;
+
     const data = {
       ...form,
       price: Math.round(parseFloat(form.price)),
       comparePrice: form.comparePrice ? Math.round(parseFloat(form.comparePrice)) : null,
-      stockCount: form.stockCount === "" ? null : parseInt(form.stockCount),
+      stockCount:
+        trackedTotal !== null
+          ? trackedTotal
+          : form.stockCount === ""
+            ? null
+            : parseInt(form.stockCount),
       lowStockAlert: form.lowStockAlert === "" ? null : parseInt(form.lowStockAlert),
       tags: form.tags
         .split(",")
@@ -949,6 +970,15 @@ export default function ProductsPage() {
 
   const setAttr = (key, val) =>
     setForm((f) => ({ ...f, attributes: { ...f.attributes, [key]: val } }));
+
+  // When a group tracks stock, the total is the sum of its options
+  const formTracked = form.variants.find((v) => v.trackStock && v.options?.length);
+  const formTrackedTotal = formTracked
+    ? formTracked.options.reduce(
+        (s, o) => s + (parseInt(formTracked.stock?.[o], 10) || 0),
+        0,
+      )
+    : null;
 
   const products = data?.products || [];
   const categories = [
@@ -1755,16 +1785,22 @@ export default function ProductsPage() {
                       min="0"
                       step="1"
                       inputMode="numeric"
-                      value={form.stockCount}
+                      value={formTrackedTotal ?? form.stockCount}
+                      readOnly={formTrackedTotal !== null}
                       onChange={(e) =>
                         setForm((f) => ({ ...f, stockCount: e.target.value.replace(/\D/g, "") }))
                       }
                       placeholder="Empty = unlimited"
-                      className="input"
+                      className={`input ${formTrackedTotal !== null ? "bg-gray-50 dark:bg-white/5 cursor-not-allowed" : ""}`}
                     />
+                    {formTrackedTotal !== null && (
+                      <p className="text-[11px] text-dark-400 mt-1">
+                        Total of each {formTracked.name}
+                      </p>
+                    )}
                   </div>
                 )}
-                {config.stockLabel && form.stockCount !== "" && (
+                {config.stockLabel && (form.stockCount !== "" || formTrackedTotal !== null) && (
                   <div>
                     <label className="label">Low-stock alert at</label>
                     <input
@@ -1841,6 +1877,7 @@ export default function ProductsPage() {
                   category={category}
                   variants={form.variants}
                   onChange={(variants) => setForm((f) => ({ ...f, variants }))}
+                  stockEnabled={!!config.stockLabel}
                 />
               )}                         
             
