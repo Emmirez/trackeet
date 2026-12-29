@@ -12,6 +12,7 @@ import {
 } from "../services/whatsappService.js";
 import User from "../models/User.js";
 import { uploadImage } from "../config/cloudinary.js";
+import { processCampaigns } from "../services/campaignService.js";
 
 const PLAN_LIMITS = {
   free: { campaigns: 3 },
@@ -60,23 +61,34 @@ export const getSettings = asyncHandler(async (req, res) => {
 });
 
 export const updateSettings = asyncHandler(async (req, res) => {
+  const allowed = ["invoiceAuto", "paymentConfirm", "paymentReminder", "autoReply", "dailySummary"];
+  const changes = {};
+  for (const key of allowed) {
+    if (req.body[key] !== undefined) changes[key] = !!req.body[key];
+  }
   const settings = await WhatsAppSettings.findOneAndUpdate(
     { user: req.user._id },
-    req.body,
+    { $set: changes },
     { new: true, upsert: true },
   );
   res.json({ success: true, settings });
 });
 
 export const getCampaigns = asyncHandler(async (req, res) => {
-  const campaigns = await Campaign.find({ user: req.user._id }).sort({
+  const campaigns = await Campaign.find({ user: req.user._id, deletedAt: null }).sort({
     createdAt: -1,
   });
   res.json({ success: true, campaigns });
 });
 
 export const deleteCampaign = asyncHandler(async (req, res) => {
-  await Campaign.findOneAndDelete({ _id: req.params.id, user: req.user._id });
+  const campaign = await Campaign.findOne({ _id: req.params.id, user: req.user._id });
+  if (campaign) {
+    campaign.deletedAt = new Date();
+    campaign.queue = []; // stops any unsent messages
+    campaign.total = campaign.sentCount + campaign.failedCount; // unsent ones free the daily cap
+    await campaign.save();
+  }
   res.json({ success: true, message: "Campaign deleted" });
 });
 
@@ -84,6 +96,7 @@ export const createCampaign = asyncHandler(async (req, res) => {
   const { name, message, audience, campaignId, specificIds, imageUrl } =
     req.body;
   const uid = req.user._id;
+
 
   // Plan limit check
   const plan = req.user.plan || "free";
@@ -116,10 +129,10 @@ export const createCampaign = asyncHandler(async (req, res) => {
     const lastPaidCampaign = await Campaign.findOne({
       user: uid,
       audience: "paid",
-      status: "Completed",
-    }).sort({ sentAt: -1 });
+      status: { $ne: "Failed" },
+    }).sort({ createdAt: -1 });
 
-    const lastSentAt = lastPaidCampaign?.sentAt || new Date(0);
+    const lastSentAt = lastPaidCampaign?.createdAt || new Date(0);
 
     const invoices = await Invoice.find({
       user: uid,
@@ -160,7 +173,7 @@ export const createCampaign = asyncHandler(async (req, res) => {
 
   // Resend — only new customers
   if (campaignId) {
-    const existing = await Campaign.findById(campaignId);
+    const existing = await Campaign.findOne({ _id: campaignId, user: uid });
     const alreadySentIds = (existing?.recipients || []).map((id) =>
       id.toString(),
     );
@@ -175,73 +188,44 @@ export const createCampaign = asyncHandler(async (req, res) => {
     }
   }
 
+  const { scheduledAt } = req.body;
+  const startAt = scheduledAt ? new Date(scheduledAt) : new Date();
+  if (Number.isNaN(startAt.getTime()))
+    throw new AppError("Invalid schedule date", 400);
+
+  customers = customers.filter((c) => !c.marketingOptOut);
+
+  if (!customers.length)
+    return res.json({ success: false, message: "No customers to send to" });
+
+  // Daily cap to protect the seller's WhatsApp number
+  const day = 24 * 3600 * 1000;
+  const nearby = await Campaign.find({
+    user: uid,
+    startAt: { $gt: new Date(startAt - day), $lt: new Date(+startAt + day) },
+  }).select("total");
+  const used = nearby.reduce((sum, c) => sum + c.total, 0);
+  if (used + customers.length > 100)
+    throw new AppError(
+      `To protect your number, campaigns are limited to 100 messages a day. You can add ${Math.max(0, 100 - used)} more.`,
+      400,
+    );
+
   const campaign = await Campaign.create({
     user: uid,
     name,
     message,
+    imageUrl,
     audience,
-    status: "In Progress",
-    sentCount: 0,
-    failedCount: 0,
-    recipients: [],
+    status: scheduledAt ? "Scheduled" : "In Progress",
+    scheduledAt: scheduledAt ? startAt : undefined,
+    startAt,
+    queue: customers.map((c) => c._id),
+    total: customers.length,
   });
 
-  const sentIds = [];
-  let failedCount = 0;
-
-  const owner = await User.findById(uid).select("businessName");
-  const bizName = owner?.businessName || "Trackeet";
-
-  const { sendRawWhatsAppMessage, sendWhatsAppImage } =
-    await import("../services/whatsappService.js");
-
-  for (const customer of customers) {
-    try {
-      const personalised = message
-        .replace(/{name}/g, customer.name)
-        .replace(/{business}/g, bizName)
-        .replace(/{phone}/g, customer.phone || "");
-
-      if (imageUrl) {
-        // Send image with message as caption
-        await sendWhatsAppImage(
-          uid.toString(),
-          customer.phone,
-          imageUrl,
-          personalised,
-        );
-      } else {
-        await sendRawWhatsAppMessage(
-          uid.toString(),
-          customer.phone,
-          personalised,
-        );
-      }
-
-      sentIds.push(customer._id);
-    } catch (err) {
-      console.error(`❌ Failed for ${customer.name}:`, err.message);
-      failedCount++;
-    }
-  }
-
-  const updated = await Campaign.findByIdAndUpdate(
-    campaign._id,
-    {
-      status:
-        failedCount === customers.length && customers.length > 0
-          ? "Failed"
-          : "Completed",
-      sentCount: sentIds.length,
-      failedCount,
-      recipients: sentIds,
-      sentAt: new Date(),
-    },
-    { new: true },
-  );
-
-  console.log(`Campaign done: ${sentIds.length} sent, ${failedCount} failed`);
-  res.status(201).json({ success: true, campaign: updated });
+  processCampaigns().catch((err) => console.error("Campaign error:", err.message));
+  res.status(201).json({ success: true, campaign });
 });
 
 export const getLogs = asyncHandler(async (req, res) => {

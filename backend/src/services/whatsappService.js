@@ -664,6 +664,27 @@ const handleIncomingMessage = async (sock, userId, m) => {
 
     const phone = await resolveSenderPhone(sock, m);
 
+        // STOP / START for campaign messages (works even when auto-reply is off)
+    const word = body.trim().toLowerCase();
+    if (["stop", "unsubscribe", "start"].includes(word)) {
+      const Customer = (await import("../models/Customer.js")).default;
+      const optOut = word !== "start";
+      // Match the last 10 digits, however the number was saved
+      const pattern = phone.slice(-10).split("").join("\\D*") + "$";
+      const result = await Customer.updateMany(
+        { user: userId, phone: { $regex: pattern }, marketingOptOut: { $ne: optOut } },
+        { $set: { marketingOptOut: optOut } },
+      );
+      if (result.modifiedCount) {
+        await sock.sendMessage(remoteJid, {
+          text: optOut
+            ? "You won't receive our promotional messages again. Reply START to get them back."
+            : "You're subscribed again. 👍",
+        });
+        return;
+      }
+    }
+
     // Same shape the reply handlers used with whatsapp-web.js
     const msg = {
       body,

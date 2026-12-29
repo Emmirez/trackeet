@@ -16,6 +16,10 @@ const campaignSchema = new mongoose.Schema(
       default: "Draft",
     },
     scheduledAt: { type: Date },
+    startAt: { type: Date }, // when sending should begin
+    queue: [{ type: mongoose.Schema.Types.ObjectId, ref: "Customer" }], // not sent yet
+    total: { type: Number, default: 0 },
+    deletedAt: { type: Date, default: null }, // hidden, but still counts towards limits
     sentAt: { type: Date },
   },
   { timestamps: true },

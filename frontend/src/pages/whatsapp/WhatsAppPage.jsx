@@ -249,6 +249,8 @@ export default function WhatsAppPage() {
   const [campImage, setCampImage] = useState(null);
   const [imagePreview, setImagePreview] = useState(null);
   const fileRef = useRef(null);
+  const [uploading, setUploading] = useState(false);
+  const [confirming, setConfirming] = useState(false);
 
   // Link with phone number (no second device needed)
   const [linkMode, setLinkMode] = useState("qr"); // qr | phone
@@ -270,6 +272,7 @@ export default function WhatsAppPage() {
   const { data: campaigns } = useQuery({
     queryKey: ["wa-campaigns"],
     queryFn: () => whatsappAPI.getCampaigns().then((r) => r.data),
+    refetchInterval: 15000, // shows sending progress
   });
   const { data: qr } = useQuery({
     queryKey: ["wa-qr"],
@@ -311,6 +314,7 @@ export default function WhatsAppPage() {
   });
 
   const resetCampaign = () => {
+    setConfirming(false);
     setShowCampaign(false);
     setCampName("");
     setCampMessage("");
@@ -350,30 +354,31 @@ export default function WhatsAppPage() {
   };
 
   const handleCreateCampaign = async () => {
+    if (uploading || sending) return;
     if (!campName.trim()) return toast.error("Enter a campaign name");
     if (!campMessage.trim()) return toast.error("Enter a message");
     if (campTarget === "specific" && selectedCustomers.length === 0)
       return toast.error("Select at least one customer");
     if (scheduleEnabled && !scheduledAt)
       return toast.error("Select a schedule date and time");
+    if (scheduleEnabled && new Date(scheduledAt) <= new Date())
+      return toast.error("Choose a time in the future");
 
-    // Upload image if provided
+    // First tap asks to confirm, second tap sends
+    if (!confirming) return setConfirming(true);
+    setConfirming(false);
+    setUploading(true);
+
     let imageUrl = null;
     if (campImage) {
       try {
-        toast.loading("Compressing image...", { id: "img-upload" });
         const compressed = await compressImage(campImage);
-
         const formData = new FormData();
         formData.append("image", compressed);
-
         const res = await whatsappAPI.uploadCampaignImage(formData);
-
         imageUrl = res.data.imageUrl;
-        toast.dismiss("img-upload");
       } catch (err) {
-        console.error("Upload error:", err);
-        toast.dismiss("img-upload");
+        setUploading(false);
         toast.error(err.response?.data?.message || "Failed to upload image");
         return;
       }
@@ -385,9 +390,10 @@ export default function WhatsAppPage() {
       audience: campTarget,
       specificIds:
         campTarget === "specific" ? selectedCustomers.map((c) => c._id) : [],
-      scheduledAt: scheduleEnabled ? scheduledAt : null,
+      scheduledAt: scheduleEnabled ? new Date(scheduledAt).toISOString() : null,
       imageUrl,
     });
+    setUploading(false);
   };
 
   const toggleCustomer = (c) => {
@@ -830,7 +836,7 @@ export default function WhatsAppPage() {
         </div>
       )} */}
 
-      {/* Quick Replies */}
+      {/* Quick Replies (hidden for now)
       <div className="card">
         <div className="flex items-center gap-3 mb-4">
           <div className="w-10 h-10 bg-primary-light rounded-xl flex items-center justify-center">
@@ -880,6 +886,7 @@ export default function WhatsAppPage() {
           ))}
         </div>
       </div>
+      */}
 
       {/* Campaigns */}
       <div className="card">
@@ -991,7 +998,7 @@ export default function WhatsAppPage() {
                         { duration: 5000 },
                       )
                     }
-                    className="p-1.5 rounded-lg hover:bg-danger-light text-dark-300 hover:text-danger transition-colors opacity-0 group-hover:opacity-100"
+                    className="p-1.5 rounded-lg hover:bg-danger-light text-dark-300 hover:text-danger transition-colors sm:opacity-0 sm:group-hover:opacity-100"
                   >
                     <Trash2 size={14} />
                   </button>
@@ -1216,7 +1223,7 @@ export default function WhatsAppPage() {
                       <p className="text-sm font-semibold">
                         Add Campaign Image
                       </p>
-                      <p className="text-xs">PNG, JPG up to 5MB</p>
+                      <p className="text-xs">PNG or JPG, resized automatically</p>
                     </div>
                   </button>
                 )}
@@ -1285,11 +1292,18 @@ export default function WhatsAppPage() {
 
               <button
                 onClick={handleCreateCampaign}
-                disabled={sending}
+                disabled={sending || uploading}
                 className="btn btn-primary w-full py-3"
               >
-                {sending ? (
+                {sending || uploading ? (
                   <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                ) : confirming ? (
+                  <>
+                    <Check size={16} /> Tap again to confirm:{" "}
+                    {campTarget === "specific"
+                      ? `${selectedCustomers.length} selected`
+                      : CAMPAIGN_TARGETS.find((t) => t.value === campTarget)?.label}
+                  </>
                 ) : scheduleEnabled ? (
                   <>
                     <Clock size={16} /> Schedule Campaign

@@ -8,6 +8,7 @@ import { processRecurringInvoices } from "../controllers/recurringController.js"
 import Subscription from "../models/Subscription.js";
 import { startCheckoutReminders } from "./checkoutReminderService.js";
 import { processSubscriptionRollover } from "./subscriptionService.js";
+import { startCampaignWorker } from "./campaignService.js";
 
 
 const markOverdue = async () => {
@@ -308,5 +309,6 @@ export const initCrons = () => {
   });
 
   startCheckoutReminders();
+  startCampaignWorker();
   console.log("✅ Cron jobs started");
 };
