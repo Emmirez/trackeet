@@ -206,6 +206,7 @@ export const createSale = asyncHandler(async (req, res) => {
       quantity: i.quantity,
       unitPrice: i.unitPrice,
       product: i.product && mongoose.isValidObjectId(i.product) ? i.product : null,
+      option: i.product && i.option ? String(i.option).slice(0, 60) : null,
     })),
     discountPercent: discountPercent || 0,
     notes,

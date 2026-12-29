@@ -124,6 +124,17 @@ export const adjustStock = async (userId, items = [], sign = -1) => {
     if (stockCount === 0) set.inStock = false;
     else if (sign > 0) set.inStock = true;
     await Product.updateOne({ _id: p._id }, { $set: set });
+
+    // Stock per size (e.g. Shoe Size 39) — found by name
+    if (i.option) {
+      const vi = (p.variants || []).findIndex((v) => v.trackStock && v.options?.length);
+      const idx = vi === -1 ? -1 : p.variants[vi].options.indexOf(i.option);
+      if (idx !== -1) {
+        const path = `variants.${vi}.stock.${idx}`;
+        await Product.updateOne({ _id: p._id }, { $inc: { [path]: sign * Number(i.quantity) } });
+        await Product.updateOne({ _id: p._id, [path]: { $lt: 0 } }, { $set: { [path]: 0 } });
+      }
+    }
   }
 
   await checkLowStock(linked.map((i) => i.product));

@@ -185,22 +185,27 @@ export default function SalesPage() {
   // Typing a new name unlinks the product (it becomes a free-text item)
   const setItemName = (i, v) => {
     const a = [...items];
-    a[i] = { ...a[i], name: v, product: null, stockLeft: null };
+    a[i] = { ...a[i], name: v, product: null, option: null, stockLeft: null };
     setItems(a);
   };
-  const pickProduct = (p) => {
+  const pickProduct = (p, option = null) => {
+    const g = option ? (p.variants || []).find((v) => v.trackStock) : null;
+    const left = g
+      ? Math.max(0, Number(g.stock?.[g.options.indexOf(option)]) || 0)
+      : p.stockCount ?? null;
     const a = [...items];
     a[pickerFor] = {
       ...a[pickerFor],
-      name: p.name,
+      name: g ? `${p.name} (${g.name} ${option})` : p.name,
       unitPrice: p.price,
       product: p._id,
-      stockLeft: p.stockCount ?? null,
+      option,
+      stockLeft: left,
     };
     setItems(a);
     setPickerFor(null);
-    if (p.stockCount !== null && p.stockCount !== undefined && p.stockCount <= 0) {
-      toast("This product shows 0 in stock", { icon: "⚠️" });
+    if (left !== null && left <= 0) {
+      toast(g ? `${g.name} ${option} shows 0 in stock` : "This product shows 0 in stock", { icon: "⚠️" });
     }
   };
 

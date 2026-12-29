@@ -19,7 +19,8 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import dayjs from "dayjs";
-import { invoiceAPI, customerAPI, productAPI } from "../../services/api.js";
+import { invoiceAPI, customerAPI } from "../../services/api.js";
+import ProductPickerModal from "../sales/ProductPickerModal.jsx";
 
 const fmt = (n) => "₦" + (n || 0).toLocaleString("en-NG");
 
@@ -709,17 +710,6 @@ export default function CreateInvoicePage() {
   const [deliveryFee, setDeliveryFee] = useState(0);
   const [productPhotos, setProductPhotos] = useState([]);
   const [productPickerFor, setProductPickerFor] = useState(null); // item index
-  const [productSearch, setProductSearch] = useState("");
-
-  const { data: productsData } = useQuery({
-    queryKey: ["products-picker"],
-    queryFn: () => productAPI.getAll({ limit: 500 }).then((r) => r.data),
-    enabled: productPickerFor !== null,
-    staleTime: 60 * 1000,
-  });
-  const pickerProducts = (productsData?.products || []).filter((p) =>
-    p.name?.toLowerCase().includes(productSearch.trim().toLowerCase()),
-  );
 
   const compressImage = (file) =>
     new Promise((resolve) => {
@@ -848,22 +838,26 @@ export default function CreateInvoicePage() {
   };
 
   // Link a line to a product — paid invoice takes it out of stock
-  const pickProduct = (p) => {
+  const pickProduct = (p, option = null) => {
+    const g = option ? (p.variants || []).find((v) => v.trackStock) : null;
+    const left = g
+      ? Math.max(0, Number(g.stock?.[g.options.indexOf(option)]) || 0)
+      : p.stockCount ?? null;
     const a = [...items];
     a[productPickerFor] = {
       ...a[productPickerFor],
-      name: p.name,
+      name: g ? `${p.name} (${g.name} ${option})` : p.name,
       unitPrice: p.price || 0,
       product: p._id,
-      stockCount: p.stockCount ?? null,
+      option,
+      stockCount: left,
     };
     setItems(a);
     setProductPickerFor(null);
-    setProductSearch("");
   };
   const unlinkProduct = (i) => {
     const a = [...items];
-    a[i] = { ...a[i], product: null, stockCount: null };
+    a[i] = { ...a[i], product: null, option: null, stockCount: null };
     setItems(a);
   };
 
@@ -1090,69 +1084,13 @@ export default function CreateInvoicePage() {
             </div>
           )}
 
-          {/* Product Picker Modal */}
+            {/* Product Picker Modal */}
           {productPickerFor !== null && (
-            <div
-              className="modal-overlay"
-              onClick={() => setProductPickerFor(null)}
-            >
-              <div className="modal-box" onClick={(e) => e.stopPropagation()}>
-                <div className="p-4 border-b border-gray-100 dark:border-white/5 flex items-center gap-3">
-                  <Search size={16} className="text-gray-400" />
-                  <input
-                    autoFocus
-                    value={productSearch}
-                    onChange={(e) => setProductSearch(e.target.value)}
-                    placeholder="Search your products..."
-                    className="flex-1 outline-none bg-transparent text-sm dark:text-white"
-                  />
-                  <button onClick={() => setProductPickerFor(null)}>
-                    <X size={18} className="text-gray-400" />
-                  </button>
-                </div>
-                <div className="max-h-80 overflow-y-auto divide-y divide-gray-50 dark:divide-white/5">
-                  {pickerProducts.map((p) => (
-                    <button
-                      key={p._id}
-                      onClick={() => pickProduct(p)}
-                      className="w-full flex items-center gap-3 p-3 hover:bg-gray-50 dark:hover:bg-white/5 text-left transition-colors"
-                    >
-                      {p.images?.[0] ? (
-                        <img
-                          src={p.images[0]}
-                          alt=""
-                          className="w-10 h-10 rounded-lg object-cover flex-shrink-0"
-                        />
-                      ) : (
-                        <div className="w-10 h-10 rounded-lg bg-gray-100 dark:bg-white/5 flex items-center justify-center flex-shrink-0">
-                          <Package size={16} className="text-dark-400" />
-                        </div>
-                      )}
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold dark:text-white truncate">
-                          {p.name}
-                        </p>
-                        <p className="text-xs text-dark-400">
-                          {fmt(p.price)}
-                          {p.stockCount != null && ` · ${p.stockCount} in stock`}
-                        </p>
-                      </div>
-                      {p.stockCount === 0 && (
-                        <span className="text-[10px] font-bold text-danger flex-shrink-0">
-                          Sold out
-                        </span>
-                      )}
-                    </button>
-                  ))}
-                  {pickerProducts.length === 0 && (
-                    <div className="p-6 text-center text-sm text-gray-400">
-                      {productsData ? "No products found" : "Loading..."}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          )}
+            <ProductPickerModal
+              onPick={pickProduct}
+              onClose={() => setProductPickerFor(null)}
+            />
+          )}      
 
           {/* Items */}
           <div className="card space-y-3"></div>
