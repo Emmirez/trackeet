@@ -102,10 +102,19 @@ export const createCampaign = asyncHandler(async (req, res) => {
   const plan = req.user.plan || "free";
   const limit = PLAN_LIMITS[plan]?.campaigns ?? 3;
   if (limit !== Infinity) {
-    const campaignCount = await Campaign.countDocuments({ user: uid });
+    // Count this month only (Nigeria time, UTC+1)
+    const hour = 3600 * 1000;
+    const local = new Date(Date.now() + hour);
+    const monthStart = new Date(
+      Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), 1) - hour,
+    );
+    const campaignCount = await Campaign.countDocuments({
+      user: uid,
+      createdAt: { $gte: monthStart },
+    });
     if (campaignCount >= limit) {
       throw new AppError(
-        `You've reached the ${limit} campaign limit on the ${plan} plan. Upgrade to send more campaigns.`,
+        `You've used all ${limit} campaigns for this month on the ${plan} plan. Upgrade for more, or wait until next month.`,
         403,
       );
     }
