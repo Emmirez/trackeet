@@ -477,9 +477,14 @@ export default function InvoicesPage() {
                           onClick={() => {
                             toast(
                               (t) => (
-                                <div className="flex items-center gap-3">
+                                <div className="flex flex-col gap-2">
                                   <p className="text-sm font-semibold">
                                     Delete {inv.invoiceNumber}?
+                                  </p>
+                                  <p className="text-xs text-dark-400">
+                                    Its payment records will be removed
+                                    {inv.stockDeducted ? " and its items returned to stock" : ""}.
+                                    If this sale really happened, don't delete it.
                                   </p>
                                   <div className="flex gap-2">
                                     <button
@@ -500,7 +505,7 @@ export default function InvoicesPage() {
                                   </div>
                                 </div>
                               ),
-                              { duration: 5000 },
+                              { duration: 8000 },
                             );
                           }}
                           className="btn btn-ghost p-2 btn-sm hover:text-danger"

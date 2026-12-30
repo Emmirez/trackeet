@@ -621,6 +621,17 @@ export const deleteInvoice = asyncHandler(async (req, res) => {
   });
 
   if (!invoice) throw new AppError("Invoice not found", 404);
+
+  // Remove its payments and take it out of the customer's totals
+  await Payment.deleteMany({ invoice: invoice._id, user: req.user._id });
+  await Customer.findByIdAndUpdate(invoice.customer, {
+    $inc: {
+      totalInvoices: -1,
+      totalSpent: -(invoice.amountPaid || 0),
+      outstandingBalance: -(invoice.balance || 0),
+    },
+  });
+
   if (invoice.stockDeducted) {
     const linked = (invoice.items || []).filter((i) => i.product);
     adjustStock(invoice.user, linked, 1).catch((e) =>
