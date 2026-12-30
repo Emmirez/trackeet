@@ -127,6 +127,16 @@ export default function DashboardLayout() {
     refetchInterval: 30000,
   });
   const unreadCount = notifs?.unread || 0;
+    // A new alert (e.g. paid order) → reload what's on screen
+  const qc = useQueryClient();
+  const prevUnread = useRef(null);
+  useEffect(() => {
+    if (!notifs) return;
+    if (prevUnread.current !== null && unreadCount > prevUnread.current) {
+      qc.invalidateQueries();
+    }
+    prevUnread.current = unreadCount;
+  }, [notifs, unreadCount]);
 
   // Real-time notification updates via socket
   useEffect(() => {

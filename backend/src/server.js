@@ -112,14 +112,23 @@ if (process.env.NODE_ENV === "development") app.use(morgan("dev"));
 app.use(
   "/api/",
   rateLimit({
-    skip: (req) => req.path === "/health" || req.method === "HEAD",
+    skip: (req) =>
+      req.path === "/health" ||
+      req.method === "HEAD" ||
+      (req.method === "GET" && /^\/(products|faq)\/store\//.test(req.path)),
     windowMs: 15 * 60 * 1000,
-    max: 200,
+    max: 1000,
     message: {
       success: false,
       message: "Too many requests, please try again later.",
     },
   }),
+);
+
+// Public store reads are checked often, so they get a bigger limit
+app.use(
+  ["/api/products/store/", "/api/faq/store/"],
+  rateLimit({ windowMs: 15 * 60 * 1000, max: 2000, skip: (req) => req.method !== "GET" }),
 );
 
 // Auth rate limit (stricter)

@@ -8,6 +8,9 @@ export default function StoreFaq({ storeName }) {
   const { data } = useQuery({
     queryKey: ["store-faq", storeName],
     queryFn: () => faqAPI.getPublic(storeName).then((r) => r.data),
+    staleTime: 0,
+    refetchInterval: 20000,
+    refetchOnWindowFocus: true,
   });
   const items = data?.items || [];
   if (!items.length) return null;

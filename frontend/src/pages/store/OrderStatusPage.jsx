@@ -37,8 +37,10 @@ export default function OrderStatusPage() {
     queryKey: ["order-status", reference, tries],
     queryFn: () => checkoutAPI.verify(reference).then((r) => r.data),
     retry: 1,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
     refetchInterval: (q) =>
-      q.state.data?.paid && !["delivered", "cancelled"].includes(q.state.data?.order?.status) ? 60000 : false,
+      q.state.data?.paid && !["delivered", "cancelled"].includes(q.state.data?.order?.status) ? 20000 : false,
   });
 
   // Payment can take a few seconds to confirm — check again a few times
@@ -87,7 +89,7 @@ export default function OrderStatusPage() {
           </div>
         )}
 
-        {isError && (
+        {isError && !data && (
           <div className="text-center py-6">
             <XCircle size={56} className="text-red-500 mx-auto mb-3" />
             <p className="font-black text-gray-800 text-lg">Order not found</p>

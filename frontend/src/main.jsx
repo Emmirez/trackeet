@@ -9,7 +9,7 @@ import "./index.css";
 import { HelmetProvider } from "react-helmet-async";
 
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: 1, staleTime: 5 * 60 * 1000 } },
+  defaultOptions: { queries: { retry: 1, staleTime: 30 * 1000 } },
 });
 
 ReactDOM.createRoot(document.getElementById("root")).render(
