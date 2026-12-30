@@ -14,6 +14,7 @@ export default function NewsletterPage() {
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
   const [showCompose, setShowCompose] = useState(false);
+  const [toRemove, setToRemove] = useState(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ["subscribers"],
@@ -51,32 +52,7 @@ export default function NewsletterPage() {
     toast.success(`${total} email${total !== 1 ? "s" : ""} copied`);
   };
 
-  const confirmRemove = (sub) =>
-    toast(
-      (t) => (
-        <div className="flex flex-col gap-2">
-          <p className="text-sm font-semibold">Remove {sub.email}?</p>
-          <div className="flex gap-2">
-            <button
-              onClick={() => {
-                remove(sub._id);
-                toast.dismiss(t.id);
-              }}
-              className="px-3 py-1 bg-danger text-white text-xs font-bold rounded-lg"
-            >
-              Remove
-            </button>
-            <button
-              onClick={() => toast.dismiss(t.id)}
-              className="px-3 py-1 bg-gray-100 text-xs font-bold rounded-lg"
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
-      ),
-      { duration: 5000 },
-    );
+
 
   return (
     <div className="space-y-5 animate-fade-in">
@@ -194,7 +170,7 @@ export default function NewsletterPage() {
                   </p>
                 </div>
                 <button
-                  onClick={() => confirmRemove(sub)}
+                  onClick={() => setToRemove(sub)}
                   className="p-1.5 rounded-lg hover:bg-danger-light text-dark-400 hover:text-danger transition-colors flex-shrink-0"
                 >
                   <Trash2 size={14} />
@@ -204,6 +180,40 @@ export default function NewsletterPage() {
           </div>
         )}
       </div>
+
+            {toRemove && (
+        <div
+          className="fixed inset-0 z-[60] bg-black/40 flex items-center justify-center p-4"
+          onClick={() => setToRemove(null)}
+        >
+          <div
+            className="bg-white dark:bg-surface w-full max-w-sm rounded-3xl p-5 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <p className="font-bold text-dark dark:text-white">Remove subscriber?</p>
+            <p className="text-sm text-dark-400 break-all">
+              {toRemove.email} will stop receiving your newsletters.
+            </p>
+            <div className="flex gap-2">
+              <button
+                onClick={() => setToRemove(null)}
+                className="flex-1 py-2.5 rounded-xl bg-gray-100 text-dark text-sm font-bold"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => {
+                  remove(toRemove._id);
+                  setToRemove(null);
+                }}
+                className="flex-1 py-2.5 rounded-xl bg-danger text-white text-sm font-bold"
+              >
+                Remove
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Compose modal */}
       {showCompose && (

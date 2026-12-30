@@ -15,7 +15,7 @@ const saleItemSchema = new mongoose.Schema(
 const saleSchema = new mongoose.Schema(
   {
     user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
-    saleNumber: { type: String, unique: true },
+    saleNumber: { type: String },
     customerName: { type: String, default: "Walk-in Customer" },
     customer: {
       type: mongoose.Schema.Types.ObjectId,
@@ -61,5 +61,7 @@ saleSchema.pre("save", function (next) {
 
 saleSchema.index({ user: 1, status: 1 });
 saleSchema.index({ user: 1, createdAt: -1 });
+// Each seller has their own SLS-YYYY-0001, 0002...
+saleSchema.index({ user: 1, saleNumber: 1 }, { unique: true });
 
 export default mongoose.model("Sale", saleSchema);

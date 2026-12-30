@@ -18,8 +18,13 @@ const PLAN_LIMITS = {
 
 const generateSaleNumber = async (userId) => {
   const year = new Date().getFullYear();
-  const count = await Sale.countDocuments({ user: userId });
-  return `SLS-${year}-${String(count + 1).padStart(4, "0")}`;
+  const prefix = `SLS-${year}-`;
+  const last = await Sale.findOne({ user: userId, saleNumber: { $regex: `^${prefix}` } })
+    .sort({ saleNumber: -1 })
+    .collation({ locale: "en_US", numericOrdering: true })
+    .select("saleNumber");
+  const next = last ? Number(last.saleNumber.slice(prefix.length)) + 1 : 1;
+  return `${prefix}${String(next).padStart(4, "0")}`;
 };
 
 export const getSales = asyncHandler(async (req, res) => {
