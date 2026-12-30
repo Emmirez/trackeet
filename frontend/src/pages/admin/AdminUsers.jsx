@@ -1,3 +1,4 @@
+import PageTitle from "../../components/PageTitle.jsx";
 import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -231,12 +232,12 @@ export default function AdminUsers() {
   return (
     <div className="space-y-5 animate-fade-in">
       <div className="section-header">
-        <h1 className="page-title">
+        <PageTitle>
           Users{" "}
           <span className="text-dark-400 font-normal text-base">
             ({data?.total || 0})
           </span>
-        </h1>
+        </PageTitle>
         {isSuperAdmin && (
           <button
             onClick={handleExport}

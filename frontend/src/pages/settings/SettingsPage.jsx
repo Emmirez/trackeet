@@ -1,3 +1,4 @@
+import PageTitle from "../../components/PageTitle.jsx";
 import { useState, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
@@ -975,7 +976,7 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-5 animate-fade-in">
-      <h1 className="page-title">Settings</h1>
+      <PageTitle>Settings</PageTitle>
       <div className="flex gap-2 overflow-x-auto pb-1">
         {TABS.map((t) => (
           <button

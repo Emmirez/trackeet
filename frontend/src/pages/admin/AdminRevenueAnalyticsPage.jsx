@@ -1,3 +1,4 @@
+import PageTitle from "../../components/PageTitle.jsx";
 import { useQuery } from "@tanstack/react-query";
 import {
   TrendingUp,
@@ -105,7 +106,7 @@ export default function AdminRevenueAnalyticsPage() {
   return (
     <div className="space-y-6 animate-fade-in">
       <div>
-        <h1 className="page-title">Revenue Analytics</h1>
+        <PageTitle>Revenue Analytics</PageTitle>
         <p className="text-sm text-dark-400">
           MRR, plan breakdown and growth metrics
         </p>

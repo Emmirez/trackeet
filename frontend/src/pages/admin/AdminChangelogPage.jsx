@@ -1,3 +1,4 @@
+import PageTitle from "../../components/PageTitle.jsx";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -152,7 +153,7 @@ export default function AdminChangelogPage() {
     <div className="space-y-5 animate-fade-in">
       <div className="section-header">
         <div>
-          <h1 className="page-title"></h1>
+          <PageTitle></PageTitle>
           <p className="text-sm text-dark-600">
             Post updates that appear on the public changelog page
           </p>

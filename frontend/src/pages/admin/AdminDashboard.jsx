@@ -1,3 +1,4 @@
+import PageTitle from "../../components/PageTitle.jsx";
 import { useQuery } from '@tanstack/react-query'
 import { Users, CreditCard, FileText, TrendingUp, AlertCircle, Shield } from 'lucide-react'
 import { adminAPI } from '../../services/api.js'
@@ -21,7 +22,7 @@ export default function AdminDashboard() {
   return (
     <div className="space-y-6 animate-fade-in">
       <div>
-        <h1 className="page-title">Platform Overview</h1>
+        <PageTitle>Platform Overview</PageTitle>
         <p className="text-sm text-dark-400">Welcome back. Here is what is happening today.</p>
       </div>
 

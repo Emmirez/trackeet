@@ -1,3 +1,4 @@
+import PageTitle from "../../components/PageTitle.jsx";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -161,7 +162,7 @@ export default function AdminPromoCodesPage() {
     <div className="space-y-5 animate-fade-in">
       <div className="section-header">
         <div>
-          <h1 className="page-title"></h1>
+          <PageTitle></PageTitle>
           <p className="text-sm text-dark-600">
             Create discount codes for subscription plans
           </p>

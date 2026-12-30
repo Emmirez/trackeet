@@ -1,3 +1,4 @@
+import PageTitle from "../../components/PageTitle.jsx";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -111,9 +112,9 @@ export default function ActivityPage() {
 
   return (
     <div className="space-y-5 animate-fade-in">
-      <div className="section-header">
-        <div>
-          <h1 className="page-title"></h1>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <PageTitle>Activity</PageTitle>
           <p className="text-dark-700 text-sm">
             Track every action in your account
           </p>
@@ -121,7 +122,7 @@ export default function ActivityPage() {
         {logs.length > 0 && (
           <button
             onClick={handleClear}
-            className="btn btn-ghost flex-shrink-0 btn-sm text-danger border border-danger/20"
+  className="btn btn-ghost btn-sm w-full justify-center sm:w-auto flex-shrink-0 text-danger border border-danger/20"
           >
             <Trash2 size={14} /> Clear Logs
           </button>
@@ -129,7 +130,7 @@ export default function ActivityPage() {
       </div>
 
       {/* Filters */}
-      <div className="flex gap-1 bg-gray-100 dark:bg-gray-800 p-1 rounded-xl overflow-x-auto">
+   <div className="flex flex-wrap gap-1 bg-gray-100 dark:bg-gray-800 p-1 rounded-xl">
         {FILTERS.map((f) => (
           <button
             key={f}
@@ -137,7 +138,7 @@ export default function ActivityPage() {
               setFilter(f);
               setPage(1);
             }}
-            className={`flex-shrink-0 px-4 py-2 rounded-lg text-sm font-semibold transition-all capitalize
+  className={`flex-grow px-3 py-2 rounded-lg text-sm font-semibold transition-all capitalize
               ${filter === f ? "bg-white dark:bg-surface text-dark dark:text-white shadow-sm" : "text-dark-400"}`}
           >
             {f}
@@ -146,7 +147,7 @@ export default function ActivityPage() {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+<div className="grid grid-cols-2 sm:grid-cols-5 gap-3 [&>*:first-child]:col-span-2 sm:[&>*:first-child]:col-span-1">
         {[
           { label: "Total Actions", value: total, color: "text-primary" },
           {

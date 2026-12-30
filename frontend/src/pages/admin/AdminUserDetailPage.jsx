@@ -1,3 +1,4 @@
+import PageTitle from "../../components/PageTitle.jsx";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -87,7 +88,7 @@ export default function AdminUserDetailPage() {
         <button onClick={() => navigate(-1)} className="btn btn-ghost p-2">
           <ArrowLeft size={18} />
         </button>
-        <h1 className="page-title">User Details</h1>
+        <PageTitle>User Details</PageTitle>
       </div>
 
       {/* Profile card */}

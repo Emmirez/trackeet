@@ -1,3 +1,4 @@
+import PageTitle from "../../components/PageTitle.jsx";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -132,7 +133,7 @@ export default function PaymentsPage() {
   return (
     <div className="space-y-5 animate-fade-in">
       <div className="section-header">
-        <h1 className="page-title">Payments</h1>
+        <PageTitle>Payments</PageTitle>
       </div>
 
       {/* Stats */}

@@ -1,3 +1,4 @@
+import PageTitle from "../../components/PageTitle.jsx";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -148,16 +149,16 @@ export default function WebhooksPage() {
 
   return (
     <div className="space-y-5 animate-fade-in max-w-2xl mx-auto">
-      <div className="section-header">
-        <div>
-          <h1 className="page-title">Webhooks</h1>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <PageTitle>Webhooks</PageTitle>
           <p className="text-dark-400 text-sm">
             Get notified when events happen in Trackeet
           </p>
         </div>
         <button
           onClick={() => setShowCreate(true)}
-          className="btn btn-primary btn-sm flex-shrink-0"
+          className="btn btn-primary btn-sm w-full justify-center sm:w-auto flex-shrink-0"
         >
           <Plus size={16} /> Add Webhook
         </button>
@@ -236,8 +237,8 @@ export default function WebhooksPage() {
                 key={i}
                 className="p-4 rounded-xl border border-dark-200 dark:border-gray-700 bg-gray-50 dark:bg-dark"
               >
-                <div className="flex items-start justify-between gap-3 mb-3">
-                  <div className="flex-1 min-w-0">
+<div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-3">
+  <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1">
                       <p className="text-sm font-semibold text-dark dark:text-white">
                         {wh.name}
@@ -255,7 +256,7 @@ export default function WebhooksPage() {
                     <p className="text-xs text-dark-400 font-mono truncate">
                       {wh.url}
                     </p>
-                    <div className="flex items-center gap-3 mt-1 text-xs text-dark-400">
+<div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-dark-400">
                       <span>✅ {wh.successCount || 0} success</span>
                       <span>❌ {wh.failCount || 0} failed</span>
                       {wh.lastTriggered && (
@@ -263,7 +264,7 @@ export default function WebhooksPage() {
                       )}
                     </div>
                   </div>
-                  <div className="flex items-center gap-2 flex-shrink-0">
+<div className="flex items-center justify-end gap-2 flex-shrink-0">
                     <button
                       onClick={() => test(wh._id)}
                       className="btn btn-ghost btn-sm border border-primary/20 text-primary hover:bg-primary-light"

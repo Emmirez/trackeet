@@ -1,3 +1,4 @@
+import PageTitle from "../../components/PageTitle.jsx";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -15,6 +16,9 @@ import {
 import { apiKeyAPI } from "../../services/api.js";
 import toast from "react-hot-toast";
 import dayjs from "dayjs";
+import relativeTime from "dayjs/plugin/relativeTime";
+
+dayjs.extend(relativeTime);
 
 const PERMISSIONS = [
   { value: "invoices", label: "Invoices", desc: "Read and create invoices" },
@@ -122,16 +126,16 @@ export default function ApiKeysPage() {
 
   return (
     <div className="space-y-5 animate-fade-in max-w-2xl mx-auto">
-      <div className="section-header">
-        <div>
-          <h1 className="page-title">API Keys</h1>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <PageTitle>API Keys</PageTitle>
           <p className="text-dark-500 text-sm">
             Connect your apps and systems to Trackeet
           </p>
         </div>
         <button
           onClick={() => setShowCreate(true)}
-          className="btn btn-primary btn-sm flex-shrink-0"
+className="btn btn-primary btn-sm w-full justify-center sm:w-auto flex-shrink-0"
         >
           <Plus size={16} /> Generate Key
         </button>
@@ -203,7 +207,7 @@ export default function ApiKeysPage() {
           </p>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 mt-4">
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">
           {[
             { method: "GET", path: "/v1/invoices", desc: "List all invoices" },
             { method: "POST", path: "/v1/invoices", desc: "Create an invoice" },
@@ -270,7 +274,7 @@ export default function ApiKeysPage() {
                     : "border-dark-200 dark:border-gray-700 bg-gray-50 dark:bg-dark"
                 }`}
               >
-                <div className="flex items-start justify-between gap-3">
+<div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
                   <div className="flex items-center gap-3 flex-1 min-w-0">
                     <div
                       className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 ${
@@ -306,7 +310,7 @@ export default function ApiKeysPage() {
                       <p className="font-mono text-xs text-dark-400">
                         {key.prefix}••••••••••••••••
                       </p>
-                      <div className="flex items-center gap-3 mt-1 text-xs text-dark-400">
+<div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-dark-400">
                         <span>
                           Created {dayjs(key.createdAt).format("D MMM YYYY")}
                         </span>
@@ -318,7 +322,7 @@ export default function ApiKeysPage() {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 flex-shrink-0">
+<div className="flex items-center justify-end gap-2 flex-shrink-0">
                     {key.status === "active" && (
                       <button
                         onClick={() => handleRevoke(key)}

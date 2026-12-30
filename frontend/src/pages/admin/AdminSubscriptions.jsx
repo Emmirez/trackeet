@@ -1,3 +1,4 @@
+import PageTitle from "../../components/PageTitle.jsx";
 import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { CreditCard, TrendingUp, ChevronDown, Check } from "lucide-react";
@@ -131,7 +132,7 @@ export default function AdminSubscriptions() {
   return (
     <div className="space-y-4 animate-fade-in">
       <div>
-        <h1 className="page-title">Subscriptions</h1>
+        <PageTitle>Subscriptions</PageTitle>
         <p className="text-xs text-gray-400">
           Manage all user subscriptions and billing
         </p>

@@ -1,3 +1,4 @@
+import PageTitle from "../../components/PageTitle.jsx";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -65,7 +66,7 @@ export default function AdminBroadcastPage() {
   return (
     <div className="space-y-5 animate-fade-in max-w-3xl">
       <div>
-        <h1 className="page-title">Broadcast Message</h1>
+        <PageTitle>Broadcast Message</PageTitle>
         <p className="text-sm text-dark-400">
           Send messages to all users or filter by plan
         </p>

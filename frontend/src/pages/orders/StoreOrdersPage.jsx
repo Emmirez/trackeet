@@ -1,3 +1,4 @@
+import PageTitle from "../../components/PageTitle.jsx";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Package, Truck, MapPin, Phone, Settings2, ShoppingBag } from "lucide-react";
@@ -187,7 +188,7 @@ export default function StoreOrdersPage() {
   return (
     <div className="space-y-5 animate-fade-in">
       <div className="section-header">
-        <h1 className="page-title">Store Orders</h1>
+        <PageTitle>Store Orders</PageTitle>
       </div>
 
       <div className="flex gap-2">

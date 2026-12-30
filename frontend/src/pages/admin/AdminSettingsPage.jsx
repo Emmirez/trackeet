@@ -1,3 +1,4 @@
+import PageTitle from "../../components/PageTitle.jsx";
 import { useState, useEffect } from "react";
 import {
   Shield,
@@ -136,7 +137,7 @@ export default function AdminSettingsPage() {
   return (
     <div className="space-y-6 animate-fade-in">
       <div>
-        <h1 className="page-title">Platform Settings</h1>
+        <PageTitle>Platform Settings</PageTitle>
         <p className="text-sm text-dark-400">
           Only superadmins can change platform-wide settings
         </p>

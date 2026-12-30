@@ -1,3 +1,4 @@
+import PageTitle from "../../components/PageTitle.jsx";
 import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -481,7 +482,7 @@ export default function WhatsAppPage() {
 
   return (
     <div className="space-y-5 animate-fade-in">
-      <h1 className="page-title">WhatsApp Automation</h1>
+      <PageTitle>WhatsApp Automation</PageTitle>
 
       {/* Connection card */}
       <div

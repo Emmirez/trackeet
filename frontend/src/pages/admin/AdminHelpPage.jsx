@@ -1,3 +1,4 @@
+import PageTitle from "../../components/PageTitle.jsx";
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus, Edit3, Trash2, X, ThumbsUp, ThumbsDown, MessageCircle, Eye, EyeOff } from "lucide-react";
@@ -218,7 +219,7 @@ export default function AdminHelpPage() {
     <div className="space-y-5 animate-fade-in">
       <div className="section-header">
         <div>
-          <h1 className="page-title">Help & Support</h1>
+          <PageTitle>Help & Support</PageTitle>
           <p className="text-xs text-dark-400">Guides shown in the dashboard Help panel and on /help</p>
         </div>
         <button onClick={() => setEditing("new")} className="btn btn-primary btn-sm">

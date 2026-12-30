@@ -86,9 +86,9 @@ export default function StoreCouponsPage() {
   };
 
   return (
-    <div className="p-6 max-w-4xl mx-auto">
+  <div className="max-w-4xl mx-auto sm:p-6">
       {/* Header */}
-      <div className="flex items-center justify-between mb-6">
+  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-6">
         <div>
           <h1 className="text-2xl font-black text-dark dark:text-white flex items-center gap-2">
             <Tag size={24} className="text-primary " /> Store Coupons
@@ -97,7 +97,7 @@ export default function StoreCouponsPage() {
             Create discount codes for your store customers
           </p>
         </div>
-        <button onClick={() => setShowModal(true)} className="btn btn-primary flex-shrink-0">
+      <button onClick={() => setShowModal(true)} className="btn btn-primary w-full justify-center sm:w-auto flex-shrink-0">
           <Plus size={16} /> New Coupon
         </button>
       </div>
@@ -130,8 +130,8 @@ export default function StoreCouponsPage() {
       ) : (
         <div className="space-y-3">
           {coupons.map((coupon) => (
-            <div key={coupon._id} className="card flex items-center gap-4">
-              <div className="w-10 h-10 bg-primary-light rounded-xl flex items-center justify-center flex-shrink-0">
+  <div key={coupon._id} className="card flex items-start sm:items-center gap-3 sm:gap-4">
+  <div className="hidden sm:flex w-10 h-10 bg-primary-light rounded-xl items-center justify-center flex-shrink-0">
                 <Tag size={18} className="text-primary" />
               </div>
               <div className="flex-1 min-w-0">
@@ -179,7 +179,7 @@ export default function StoreCouponsPage() {
                   )}
                 </div>
               </div>
-              <div className="flex items-center gap-2 flex-shrink-0">
+<div className="flex flex-col sm:flex-row items-center gap-2 flex-shrink-0">
                 <button
                   onClick={() =>
                     toggleMutation.mutate({

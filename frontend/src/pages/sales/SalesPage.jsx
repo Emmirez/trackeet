@@ -1,3 +1,4 @@
+import PageTitle from "../../components/PageTitle.jsx";
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
@@ -272,7 +273,7 @@ export default function SalesPage() {
     <div className="space-y-5 animate-fade-in">
       {/* Header */}
       <div className="section-header">
-        <h1 className="page-title">Quick Sales</h1>
+        <PageTitle>Quick Sales</PageTitle>
         <button
           onClick={() => setShowAdd(true)}
           className="btn btn-primary btn-sm"
@@ -630,9 +631,9 @@ export default function SalesPage() {
 
       {/* Add Sale Modal */}
       {showAdd && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-4">
-          <div className="bg-white dark:bg-surface rounded-3xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between p-5 border-b border-dark-200 dark:border-gray-700 sticky top-0 bg-white dark:bg-surface">
+        <div className="fixed inset-0 !mt-0 bg-black/50 z-[60] flex items-end sm:items-center justify-center p-3">
+          <div className="bg-white dark:bg-surface rounded-3xl shadow-2xl w-full max-w-md max-h-[calc(100dvh-1.5rem)] flex flex-col overflow-hidden">
+            <div className="flex items-center justify-between p-4 border-b border-dark-200 dark:border-gray-700 flex-shrink-0">
               <h3 className="font-bold text-dark dark:text-white">New Sale</h3>
               <button
                 onClick={resetForm}
@@ -641,7 +642,7 @@ export default function SalesPage() {
                 <X size={18} className="text-dark-400" />
               </button>
             </div>
-            <div className="p-5 space-y-4">
+            <div className="p-5 space-y-4 flex-1 min-h-0 overflow-y-auto">
               {/* Customer */}
               <div>
                 <label className="label">
@@ -673,7 +674,7 @@ export default function SalesPage() {
                     <input
                       value={customerName}
                       onChange={(e) => setCustomerName(e.target.value)}
-                      placeholder="Walk-in Customer name (optional)"
+                      placeholder="Walk-in name (optional)"
                       className="input"
                     />
                     <button
@@ -688,7 +689,7 @@ export default function SalesPage() {
 
               {/* Customer Picker */}
               {showCustPicker && (
-                <div className="fixed inset-0 bg-black/50 z-[60] flex items-end justify-center p-4">
+                <div className="fixed inset-0 !mt-0 bg-black/50 z-[70] flex items-end justify-center p-4">
                   <div className="bg-white dark:bg-surface rounded-3xl w-full max-w-md max-h-96 overflow-hidden">
                     <div className="p-4 border-b border-dark-100 dark:border-gray-700 flex items-center gap-3">
                       <Search size={16} className="text-dark-400" />
@@ -773,7 +774,8 @@ export default function SalesPage() {
                       {item.product && (
                         <p className="text-[11px] text-success font-semibold">
                           📦 Linked to product
-                          {item.stockLeft !== null && item.stockLeft !== undefined
+                          {item.stockLeft !== null &&
+                          item.stockLeft !== undefined
                             ? ` · ${item.stockLeft} in stock`
                             : ""}{" "}
                           — stock updates when you save
@@ -818,7 +820,10 @@ export default function SalesPage() {
                   ))}
                 </div>
                 {pickerFor !== null && (
-                  <ProductPickerModal onPick={pickProduct} onClose={() => setPickerFor(null)} />
+                  <ProductPickerModal
+                    onPick={pickProduct}
+                    onClose={() => setPickerFor(null)}
+                  />
                 )}
                 <div className="mt-3 space-y-1.5 text-sm border-t border-dark-100 dark:border-gray-700 pt-3">
                   <div className="flex justify-between">
@@ -945,8 +950,8 @@ export default function SalesPage() {
 
       {/* Sale Detail Modal */}
       {showDetail && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-4">
-          <div className="bg-white dark:bg-surface rounded-3xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 !mt-0 bg-black/50 z-[60] flex items-end sm:items-center justify-center p-3">
+          <div className="bg-white dark:bg-surface rounded-3xl shadow-2xl w-full max-w-md max-h-[calc(100dvh-1.5rem)] overflow-y-auto">
             <div className="flex items-center justify-between p-5 border-b border-dark-200 dark:border-gray-700 sticky top-0 bg-white dark:bg-surface">
               <div>
                 <h3 className="font-bold text-dark dark:text-white">

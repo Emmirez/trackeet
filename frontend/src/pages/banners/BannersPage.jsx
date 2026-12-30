@@ -1,3 +1,4 @@
+import PageTitle from "../../components/PageTitle.jsx";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -291,10 +292,10 @@ export default function BannersPage() {
 
   return (
     <div className="space-y-5 animate-fade-in">
-      <div className="section-header">
-        <div>
-          
-          <p className="text-xs text-dark-800">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <PageTitle>Banners</PageTitle>
+          <p className="text-sm text-dark-600">
             Promos, announcements and offers on your storefront
           </p>
         </div>
@@ -303,7 +304,7 @@ export default function BannersPage() {
             setEditing(null);
             setShowForm(true);
           }}
-          className="btn btn-primary flex-shrink-0"
+          className="btn btn-primary w-full justify-center sm:w-auto flex-shrink-0"
         >
           <Plus size={16} /> New Banner
         </button>

@@ -1,3 +1,4 @@
+import PageTitle from "../../components/PageTitle.jsx";
 import { useState, useRef, useEffect } from "react";
 import { optimizeImg } from "../../utils/image.js";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -1036,7 +1037,7 @@ export default function ProductsPage() {
     <div className="space-y-5 animate-fade-in">
       <div className="section-header">
         <div>
-          <h1 className="page-title">Products</h1>
+          <PageTitle>Products</PageTitle>
           <p className="text-xs text-dark-400">Manage your store catalogue</p>
         </div>
         <button

@@ -1,3 +1,4 @@
+import PageTitle from "../../components/PageTitle.jsx";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, Download } from "lucide-react";
@@ -105,9 +106,9 @@ export default function InvoiceTemplatesPage() {
 
   return (
     <div className="space-y-5 animate-fade-in max-w-2xl mx-auto">
-      <div className="section-header">
-        <div>
-          <h1 className="page-title">Invoice Templates</h1>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <PageTitle>Invoice Templates</PageTitle>
           <p className="text-dark-400 text-sm">
             Choose a design for your PDF invoices
           </p>
@@ -115,7 +116,7 @@ export default function InvoiceTemplatesPage() {
         <button
           onClick={() => saveTemplate(selected)}
           disabled={isPending || selected === user?.invoiceTemplate}
-          className="btn btn-primary btn-sm flex-shrink-0"
+className="btn btn-primary btn-sm w-full justify-center sm:w-auto flex-shrink-0"
         >
           {isPending ? "Saving..." : "Save Template"}
         </button>
@@ -325,7 +326,7 @@ export default function InvoiceTemplatesPage() {
         <button
           onClick={() => saveTemplate(selected)}
           disabled={isPending || selected === user?.invoiceTemplate}
-          className="btn btn-primary"
+          className="btn btn-primary w-full justify-center sm:w-auto"
         >
           {isPending ? (
             "Saving..."

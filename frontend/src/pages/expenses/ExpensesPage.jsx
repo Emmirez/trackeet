@@ -1,3 +1,4 @@
+import PageTitle from "../../components/PageTitle.jsx";
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Receipt, Plus, Trash2, X, TrendingDown, ChevronLeft, ChevronRight } from 'lucide-react'
@@ -136,7 +137,7 @@ export default function ExpensesPage() {
   return (
     <div className="space-y-5 animate-fade-in">
       <div className="section-header">
-        <h1 className="page-title">Expenses</h1>
+        <PageTitle>Expenses</PageTitle>
         <button onClick={() => setShowAdd(true)} className="btn btn-primary btn-sm">
           <Plus size={16}/> Add Expense
         </button>

@@ -1,3 +1,4 @@
+import PageTitle from "../../components/PageTitle.jsx";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Bell,
@@ -63,7 +64,7 @@ export default function NotificationsPage() {
       {/* Header */}
       <div className="section-header">
         <div>
-          <h1 className="page-title"></h1>
+          <PageTitle></PageTitle>
           {unread > 0 && (
             <p className="text-sm text-dark-400">{unread} unread</p>
           )}

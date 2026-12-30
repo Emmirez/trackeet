@@ -1,3 +1,4 @@
+import PageTitle from "../../components/PageTitle.jsx";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -85,7 +86,7 @@ export default function DeliveriesPage() {
   return (
     <div className="space-y-5 animate-fade-in">
       <div>
-        <h1 className="page-title"></h1>
+      <PageTitle>Deliveries</PageTitle>
         <p className="text-sm text-dark-600">
           Track and update all order deliveries
         </p>
@@ -121,12 +122,12 @@ export default function DeliveriesPage() {
       </div>
 
       {/* Status tabs */}
-      <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+     <div className="grid grid-cols-2 gap-2 sm:flex">
         {STATUS_TABS.map((tab) => (
           <button
             key={tab.key}
             onClick={() => setStatus(tab.key)}
-            className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap flex-shrink-0 transition-all ${
+     className={`flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap transition-all ${
               status === tab.key
                 ? "bg-primary text-white"
                 : "btn-ghost border border-dark-200 dark:border-gray-700"

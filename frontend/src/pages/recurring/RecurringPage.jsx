@@ -1,3 +1,4 @@
+import PageTitle from "../../components/PageTitle.jsx";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -183,16 +184,16 @@ export default function RecurringPage() {
 
   return (
     <div className="space-y-5 animate-fade-in max-w-2xl mx-auto">
-      <div className="section-header">
-        <div>
-          <h1 className="page-title"></h1>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <PageTitle>Recurring</PageTitle>
           <p className="text-dark-800 text-sm">
             Auto-generate invoices on a schedule
           </p>
         </div>
         <button
           onClick={() => setShowCreate(true)}
-          className="btn btn-primary flex-shrink-0 btn-sm"
+          className="btn btn-primary btn-sm w-full justify-center sm:w-auto flex-shrink-0"
         >
           <Plus size={16} /> New Recurring
         </button>
@@ -271,7 +272,7 @@ export default function RecurringPage() {
                     {fmt.naira(r.items?.reduce((s, i) => s + i.total, 0) || 0)}{" "}
                     per {r.frequency.replace("ly", "")}
                   </p>
-                  <div className="flex items-center gap-3 mt-1 text-xs text-dark-400">
+<div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-dark-400">
                     <span>
                       Next: {dayjs(r.nextDueDate).format("D MMM YYYY")}
                     </span>
@@ -281,7 +282,7 @@ export default function RecurringPage() {
                     )}
                   </div>
                 </div>
-                <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+<div className="flex items-center gap-1 flex-shrink-0 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                   <button
                     onClick={() =>
                       update({

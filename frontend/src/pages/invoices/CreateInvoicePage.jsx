@@ -1,3 +1,4 @@
+import PageTitle from "../../components/PageTitle.jsx";
 import { useState, useRef, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -925,7 +926,7 @@ export default function CreateInvoicePage() {
           <ArrowLeft size={18} />
         </button>
         <div>
-          <h1 className="page-title">Create Invoice</h1>
+          <PageTitle>Create Invoice</PageTitle>
           <p className="text-xs text-gray-400">Fill in the details below</p>
         </div>
       </div>

@@ -1,3 +1,4 @@
+import PageTitle from "../../components/PageTitle.jsx";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Star, Check, Trash2, MessageSquare, Package } from "lucide-react";
@@ -69,7 +70,7 @@ export default function ReviewsPage() {
     <div className="space-y-5 animate-fade-in">
       <div className="section-header">
         <div>
-          <h1 className="page-title">Reviews</h1>
+          <PageTitle>Reviews</PageTitle>
           <p className="text-xs text-dark-400">
             Manage customer product reviews
           </p>

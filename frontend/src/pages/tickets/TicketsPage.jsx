@@ -1,3 +1,4 @@
+import PageTitle from "../../components/PageTitle.jsx";
 import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -147,16 +148,16 @@ export default function TicketsPage() {
   return (
     <div className="space-y-5 animate-fade-in">
       {/* Header */}
-      <div className="section-header">
-        <div>
-          <h1 className="page-title">Support Tickets</h1>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <PageTitle>Support Tickets</PageTitle>
           <p className="text-sm text-dark-400">
             Get help from our support team
           </p>
         </div>
         <button
           onClick={() => setShowNew(true)}
-          className="btn btn-primary btn-sm flex-shrink-0"
+          className="btn btn-primary btn-sm w-full justify-center sm:w-auto flex-shrink-0"
         >
           <Plus size={16} /> New Ticket
         </button>
@@ -272,7 +273,7 @@ export default function TicketsPage() {
               {/* Original message */}
               <div className="flex justify-end">
                 <div className="max-w-[80%] bg-primary text-white rounded-2xl rounded-tr-sm px-4 py-3">
-                  <p className="text-sm leading-relaxed">
+                  <p className="text-sm leading-relaxed break-words">
                     {activeTicket.message}
                   </p>
                   <p className="text-[10px] opacity-70 mt-1 text-right">
@@ -299,7 +300,9 @@ export default function TicketsPage() {
                         Support Team
                       </p>
                     )}
-                    <p className="text-sm leading-relaxed">{msg.message}</p>
+                    <p className="text-sm leading-relaxed break-words">
+                      {msg.message}
+                    </p>
                     <p
                       className={`text-[10px] mt-1 ${msg.sender === "user" ? "opacity-70 text-right" : "text-dark-400"}`}
                     >
@@ -320,7 +323,7 @@ export default function TicketsPage() {
                   <input
                     value={reply}
                     onChange={(e) => setReply(e.target.value)}
-                    className="input flex-1"
+                    className="input flex-1 min-w-0"
                     placeholder="Type your reply..."
                   />
                   <button

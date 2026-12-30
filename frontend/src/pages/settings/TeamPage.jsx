@@ -1,3 +1,4 @@
+import PageTitle from "../../components/PageTitle.jsx";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -167,12 +168,12 @@ export default function TeamPage() {
 
   return (
     <div className="space-y-5 animate-fade-in max-w-2xl mx-auto">
-      <div className="section-header">
-        <h1 className="page-title">Team Members</h1>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <PageTitle>Team Members</PageTitle>
         {canInvite && activeMembers.length < limit && (
           <button
             onClick={() => setShowInvite(true)}
-            className="btn btn-primary btn-sm"
+            className="btn btn-primary btn-sm w-full justify-center sm:w-auto flex-shrink-0"
           >
             <UserPlus size={16} /> Invite Member
           </button>
@@ -182,7 +183,7 @@ export default function TeamPage() {
       {/* Plan info */}
       {!canInvite ? (
         <div className="card bg-gradient-to-br from-primary/10 to-purple-50 dark:from-primary/10 dark:to-purple-900/10 border border-primary/20">
-          <div className="flex items-center gap-4">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
             <div className="w-12 h-12 bg-primary rounded-2xl flex items-center justify-center flex-shrink-0">
               <Crown size={20} className="text-white" />
             </div>
@@ -285,7 +286,7 @@ export default function TeamPage() {
             {members.map((member) => (
               <div
                 key={member._id}
-                className="flex items-center gap-3 p-3 bg-gray-50 dark:bg-dark rounded-xl group"
+className="flex flex-wrap sm:flex-nowrap items-center gap-3 p-3 bg-gray-50 dark:bg-dark rounded-xl group"
               >
                 <div
                   className={`avatar w-10 h-10 text-sm ${avatarColor(member.name)}`}
@@ -308,9 +309,9 @@ export default function TeamPage() {
                       {member.status}
                     </span>
                   </div>
-                  <p className="text-xs text-dark-400">{member.email}</p>
+           <p className="text-xs text-dark-400 truncate">{member.email}</p>
                 </div>
-                <div className="flex items-center gap-2 flex-wrap justify-end sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+<div className="flex items-center gap-2 flex-wrap justify-end w-full sm:w-auto sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                   {/* Toggle role */}
                   <button
                     onClick={() =>

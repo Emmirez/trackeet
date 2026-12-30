@@ -1,3 +1,4 @@
+import PageTitle from "../../components/PageTitle.jsx";
 import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -167,7 +168,7 @@ export default function AdminPaymentsPage() {
   return (
     <div className="space-y-5 animate-fade-in">
       <div>
-        <h1 className="page-title">Payments</h1>
+        <PageTitle>Payments</PageTitle>
         <p className="text-sm text-dark-400">
           Manage subscriptions and verify bank transfers
         </p>

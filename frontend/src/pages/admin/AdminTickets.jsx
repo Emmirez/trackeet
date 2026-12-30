@@ -1,3 +1,4 @@
+import PageTitle from "../../components/PageTitle.jsx";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Ticket, MessageSquare, Send, X, UserCheck } from "lucide-react";
@@ -58,7 +59,7 @@ export default function AdminTickets() {
   return (
     <div className="space-y-5 animate-fade-in">
       <div className="section-header">
-        <h1 className="page-title">Support Tickets</h1>
+        <PageTitle>Support Tickets</PageTitle>
         <span className="badge-overdue">{openCount} open</span>
       </div>
 

@@ -1,3 +1,4 @@
+import PageTitle from "../../components/PageTitle.jsx";
 import { useQuery } from "@tanstack/react-query";
 import { referralAPI } from "../../services/api.js";
 import { Copy, Gift, Users, CheckCircle, Clock, Share2 } from "lucide-react";
@@ -36,7 +37,7 @@ export default function ReferralPage() {
   return (
     <div className="space-y-5 animate-fade-in">
       <div>
-        <h1 className="page-title"></h1>
+      <PageTitle>Referrals</PageTitle>  
         <p className="text-sm text-dark-600">
           Refer friends and earn free months on your plan
         </p>

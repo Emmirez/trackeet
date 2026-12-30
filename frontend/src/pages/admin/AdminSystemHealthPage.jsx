@@ -1,3 +1,4 @@
+import PageTitle from "../../components/PageTitle.jsx";
 import { useQuery } from "@tanstack/react-query";
 import {
   Server,
@@ -95,7 +96,7 @@ export default function AdminSystemHealthPage() {
     <div className="space-y-5 animate-fade-in">
       <div className="section-header">
         <div>
-          <h1 className="page-title"></h1>
+          <PageTitle></PageTitle>
           <p className="text-sm text-dark-600">
             Real-time status of all platform services
           </p>

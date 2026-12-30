@@ -1,3 +1,4 @@
+import PageTitle from "../../components/PageTitle.jsx";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -91,7 +92,7 @@ export default function InvoicesPage() {
     <div className="space-y-5 animate-fade-in">
       {/* Header */}
       <div className="section-header">
-        <h1 className="page-title">Invoices</h1>
+        <PageTitle>Invoices</PageTitle>
         <Link to="/dashboard/invoices/new" className="btn btn-primary btn-sm">
           <Plus size={16} /> New Invoice
         </Link>

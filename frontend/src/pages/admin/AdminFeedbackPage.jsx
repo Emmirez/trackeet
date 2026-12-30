@@ -1,3 +1,4 @@
+import PageTitle from "../../components/PageTitle.jsx";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Star, MessageSquare, Trash2, Send, X, Globe } from "lucide-react";
@@ -88,7 +89,7 @@ export default function AdminFeedbackPage() {
   return (
     <div className="space-y-5 animate-fade-in">
       <div>
-        <h1 className="page-title">Feedback</h1>
+        <PageTitle>Feedback</PageTitle>
         <p className="text-sm text-dark-600">
           Ratings and reviews from Trackeet users
         </p>

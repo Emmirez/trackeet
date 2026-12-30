@@ -1,3 +1,4 @@
+import PageTitle from "../../components/PageTitle.jsx";
 import { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -117,7 +118,7 @@ export default function CustomerDetailPage() {
         <button onClick={() => navigate(-1)} className="btn btn-ghost p-2">
           <ArrowLeft size={20} />
         </button>
-        <h1 className="page-title">Customer Profile</h1>
+        <PageTitle>Customer Profile</PageTitle>
         <div className="ml-auto flex items-center gap-2">
           <button onClick={openEdit} className="btn btn-ghost p-2 text-primary">
             <Edit2 size={18} />

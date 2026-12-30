@@ -1,3 +1,4 @@
+import PageTitle from "../../components/PageTitle.jsx";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Mail, Send, Trash2, Users, X, Copy, UserPlus } from "lucide-react";
@@ -56,9 +57,9 @@ export default function NewsletterPage() {
 
   return (
     <div className="space-y-5 animate-fade-in">
-      <div className="section-header">
-        <div>
-          <h1 className="page-title">Newsletter</h1>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <PageTitle>Newsletter</PageTitle>
           <p className="text-sm text-dark-600">
             {total} subscriber{total !== 1 ? "s" : ""} from your store
           </p>
@@ -67,14 +68,14 @@ export default function NewsletterPage() {
           <button
             onClick={() => setShowCompose(true)}
             disabled={total === 0}
-            className="btn btn-primary flex-shrink-0"
+            className="btn btn-primary w-full justify-center sm:w-auto flex-shrink-0"
           >
-            <Send size={19} /> Send Newsletter
+            <Send size={18} /> Send Newsletter
           </button>
         ) : (
           <Link
             to="/dashboard/subscription"
-            className="btn btn-secondary flex-shrink-0"
+            className="btn btn-secondary w-full justify-center sm:w-auto flex-shrink-0"
           >
             🔒 Upgrade to send
           </Link>
