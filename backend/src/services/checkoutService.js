@@ -285,7 +285,7 @@ export const markOrderPaid = async (reference) => {
     const qty = item.quantity;
     await Product.updateOne({ _id: item.product }, { $inc: { orderCount: qty } });
 
-    const prod = await Product.findById(item.product).select("stockCount variants name");
+    const prod = await Product.findById(item.product).select("stockCount variants comboGroups comboStock name");
     if (!prod) continue;
 
     // Product total
@@ -305,7 +305,7 @@ export const markOrderPaid = async (reference) => {
     // Stock per option (e.g. Shoe Size 39)
     const os = optionStock(prod, item.attributes);
     if (os && os.idx !== -1) {
-      const path = `variants.${os.vi}.stock.${os.idx}`;
+      const path = os.path;
       const r = await Product.updateOne(
         { _id: item.product, [path]: { $gte: qty } },
         { $inc: { [path]: -qty } },
@@ -408,15 +408,19 @@ export const restoreOrderStock = async (orderId) => {
         { $inc: { stockCount: t.quantity }, $set: { inStock: true } },
       );
     } else {
-      // Find the size by name (its position may have changed since)
-      const prod = await Product.findById(t.product).select("variants");
-      const vi = (prod?.variants || []).findIndex((v) => v.trackStock && v.options?.length);
-      const idx = vi === -1 ? -1 : prod.variants[vi].options.indexOf(t.option);
-      if (idx !== -1) {
-        await Product.updateOne(
-          { _id: t.product },
-          { $inc: { [`variants.${vi}.stock.${idx}`]: t.quantity } },
-        );
+           // Find the choice by name (its position may have changed since)
+      const prod = await Product.findById(t.product).select("variants comboGroups comboStock");
+      let path = null;
+      const ci = (prod?.comboStock || []).findIndex((c) => `${c.a} / ${c.b}` === t.option);
+      if (ci !== -1) {
+        path = `comboStock.${ci}.qty`;
+      } else {
+        const vi = (prod?.variants || []).findIndex((v) => v.trackStock && v.options?.length);
+        const idx = vi === -1 ? -1 : prod.variants[vi].options.indexOf(t.option);
+        if (idx !== -1) path = `variants.${vi}.stock.${idx}`;
+      }
+      if (path) {
+        await Product.updateOne({ _id: t.product }, { $inc: { [path]: t.quantity } });
       }
     }
   }

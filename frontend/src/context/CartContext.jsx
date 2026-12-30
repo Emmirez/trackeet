@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useEffect } from "react";
+import { stockLeft } from "../utils/stock.js";
 
 const CartContext = createContext();
 
@@ -53,12 +54,7 @@ export function CartProvider({ children, storeName, requireOptions = false, clos
       return false;
     }
     // Don't add more than what's left (chosen size, or the product total)
-    const tracked = groups.find((v) => v.trackStock && v.options?.length);
-    let maxQty = product.stockCount ?? null;
-    if (tracked && variants[tracked.name]) {
-      const i = tracked.options.indexOf(variants[tracked.name]);
-      maxQty = i === -1 ? 0 : Math.max(0, Number(tracked.stock?.[i]) || 0);
-    }
+    const maxQty = stockLeft(product, variants) ?? product.stockCount ?? null;
     if (maxQty === 0) return false;
     const cap = (n) => (maxQty !== null ? Math.min(maxQty, n) : n);
 

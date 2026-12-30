@@ -4,6 +4,7 @@ import { Search, X, Package, ArrowLeft } from "lucide-react";
 import { productAPI } from "../../services/api.js";
 import { fmt } from "../../utils/helpers.js";
 import { optimizeImg } from "../../utils/image.js";
+import { choicesFor } from "../../utils/stock.js";
 
 // Pick one of your products for a Quick Sale (fills name + price and links stock)
 // onPick(product, option) — option is the chosen size when the product tracks stock per size
@@ -11,8 +12,7 @@ export default function ProductPickerModal({ onPick, onClose }) {
   const [search, setSearch] = useState("");
   const [sizeFor, setSizeFor] = useState(null); // product waiting for a size choice
 
-  const trackedOf = (p) => (p?.variants || []).find((v) => v.trackStock && v.options?.length);
-  const choose = (p) => (trackedOf(p) ? setSizeFor(p) : onPick(p, null));
+  const choose = (p) => (choicesFor(p) ? setSizeFor(p) : onPick(p, null));
 
   const { data: products = [], isLoading } = useQuery({
     queryKey: ["products-picker"],
@@ -57,23 +57,23 @@ export default function ProductPickerModal({ onPick, onClose }) {
               </button>
               <div className="min-w-0">
                 <p className="text-sm font-bold text-dark dark:text-white truncate">{sizeFor.name}</p>
-                <p className="text-xs text-dark-400">Which {trackedOf(sizeFor).name}?</p>
+                <p className="text-xs text-dark-400">Which {choicesFor(sizeFor).title}?</p>
               </div>
             </div>
             <div className="p-4 grid grid-cols-3 gap-2">
-              {trackedOf(sizeFor).options.map((o, i) => {
-                const left = Math.max(0, Number(trackedOf(sizeFor).stock?.[i]) || 0);
+              {choicesFor(sizeFor).choices.map((c) => {
+                const left = c.left;
                 return (
                   <button
-                    key={o}
-                    onClick={() => onPick(sizeFor, o)}
+                    key={c.option}
+                    onClick={() => onPick(sizeFor, c)}
                     className={`p-3 rounded-xl border-2 text-center transition-all hover:border-primary ${
                       left === 0
                         ? "border-dark-100 dark:border-gray-800 opacity-60"
                         : "border-dark-200 dark:border-gray-700"
                     }`}
                   >
-                    <p className="text-sm font-bold text-dark dark:text-white">{o}</p>
+                   <p className="text-sm font-bold text-dark dark:text-white">{c.option}</p>
                     <p
                       className={`text-[11px] font-semibold ${
                         left === 0 ? "text-dark-400" : left <= 3 ? "text-danger" : "text-success"

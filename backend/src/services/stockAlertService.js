@@ -2,6 +2,7 @@ import Product from "../models/Product.js";
 import User from "../models/User.js";
 import WhatsAppSettings from "../models/WhatsAppSettings.js";
 import { createNotification } from "../utils/createNotification.js";
+import { stockChoices } from "../utils/variantStock.js";
 
 export const DEFAULT_LOW_STOCK = 3;
 
@@ -31,20 +32,18 @@ export const checkLowStock = async (productIds = []) => {
 
     for (const p of items) {
       const level = thresholdFor(p, owner);
-      const g = (p.variants || []).find((v) => v.trackStock && v.options?.length);
+      const choices = stockChoices(p);
 
-      if (g) {
-        // Stock per option: alert each size once, and again only after it's restocked
+      if (choices) {
+        // Alert each choice once, and again only after it's restocked
         const notified = new Set(p.lowStockOptions || []);
-        const lowNow = g.options.filter((_, i) => (Number(g.stock?.[i]) || 0) <= level);
-        const fresh = lowNow.filter((o) => !notified.has(o));
-        for (const o of fresh) {
-          const left = Math.max(0, Number(g.stock?.[g.options.indexOf(o)]) || 0);
-          toAlert.push({ id: p._id, name: `${p.name} — ${g.name} ${o}`, stock: left });
+        const low = choices.filter((c) => c.left <= level);
+        const lowNow = low.map((c) => c.option);
+        const fresh = low.filter((c) => !notified.has(c.option));
+        for (const c of fresh) {
+          toAlert.push({ id: p._id, name: `${p.name} — ${c.label}`, stock: c.left });
         }
-        const changed =
-          fresh.length > 0 || [...notified].some((o) => !lowNow.includes(o));
-        if (changed) {
+        if (fresh.length > 0 || [...notified].some((o) => !lowNow.includes(o))) {
           await Product.updateOne({ _id: p._id }, { $set: { lowStockOptions: lowNow } });
         }
         continue;
@@ -127,10 +126,8 @@ export const adjustStock = async (userId, items = [], sign = -1) => {
 
     // Stock per size (e.g. Shoe Size 39) — found by name
     if (i.option) {
-      const vi = (p.variants || []).findIndex((v) => v.trackStock && v.options?.length);
-      const idx = vi === -1 ? -1 : p.variants[vi].options.indexOf(i.option);
-      if (idx !== -1) {
-        const path = `variants.${vi}.stock.${idx}`;
+      const path = stockChoices(p)?.find((c) => c.option === i.option)?.path;
+      if (path) {
         await Product.updateOne({ _id: p._id }, { $inc: { [path]: sign * Number(i.quantity) } });
         await Product.updateOne({ _id: p._id, [path]: { $lt: 0 } }, { $set: { [path]: 0 } });
       }

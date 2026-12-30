@@ -443,7 +443,7 @@ function StoreContent({
       )}
 
       <StoreProductModal
-        product={rvProduct}
+        product={rvProduct && (products.find((x) => x._id === rvProduct._id) || rvProduct)}
         onClose={() => setRvProduct(null)}
         onOrder={handleWhatsAppOrder}
         onContact={handleWhatsAppContact}
@@ -741,6 +741,9 @@ export default function StorefrontPage({ defaultProduct }) {
   const { data, isLoading } = useQuery({
     queryKey: ["storefront", storeName],
     queryFn: () => productAPI.getStorefront(storeName).then((r) => r.data),
+    staleTime: 0,
+    refetchInterval: 20000, // picks up open/closed and stock changes
+    refetchOnWindowFocus: true,
   });
 
   useEffect(() => {

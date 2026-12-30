@@ -18,6 +18,8 @@ const productSchema = new mongoose.Schema(
     lowStockAlert: { type: Number, default: null }, // null = use the store default
     lowStockNotifiedAt: { type: Date, default: null }, // set once an alert is sent; cleared on restock
     lowStockOptions: [{ type: String }], // sizes already alerted (stock per option); cleared on restock
+    comboGroups: [{ type: String }], // e.g. ["Clothing Size", "Color"]
+    comboStock: [{ _id: false, a: String, b: String, qty: Number }], // stock per mix
 
     // Status flags
     isActive: { type: Boolean, default: true },

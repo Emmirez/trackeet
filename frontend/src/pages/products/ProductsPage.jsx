@@ -654,6 +654,18 @@ const CATEGORY_CONFIG = {
   },
 };
 
+// Total stock when two groups are tracked (e.g. size + color)
+const comboTotal = ([first, second]) =>
+  first.options.reduce(
+    (sum, a) =>
+      sum +
+      second.options.reduce(
+        (s, b) => s + (parseInt(first.combo?.[JSON.stringify([a, b])], 10) || 0),
+        0,
+      ),
+    0,
+  );
+
 const VARIANT_CATEGORIES = [
   "fashion",
   "electronics",
@@ -862,10 +874,16 @@ export default function ProductsPage() {
       variants: (p.variants || []).map((v) => ({
         name: v.name,
         options: v.options || [],
-        trackStock: !!v.trackStock,
+        trackStock: !!v.trackStock || !!p.comboGroups?.includes(v.name),
         stock: Object.fromEntries(
           (v.options || []).map((o, i) => [o, v.stock?.[i] ?? ""]),
         ),
+        combo:
+          v.name === p.comboGroups?.[0]
+            ? Object.fromEntries(
+                (p.comboStock || []).map((c) => [JSON.stringify([c.a, c.b]), String(c.qty)]),
+              )
+            : {},
       })),
     });
     setImages(p.images || []);
@@ -926,6 +944,7 @@ export default function ProductsPage() {
           stock: v.trackStock
             ? sorted.map((o) => Math.max(0, parseInt(v.stock?.[o], 10) || 0))
             : [],
+          combo: v.combo,
         };
       })
       .filter((v) => v.name && v.options.length > 0);
@@ -941,10 +960,13 @@ export default function ProductsPage() {
       seen.add(key);
     }
 
-    const trackedGroup = cleanVariants.find((v) => v.trackStock);
-    const trackedTotal = trackedGroup
-      ? trackedGroup.stock.reduce((s, n) => s + n, 0)
-      : null;
+    const trackedGroups = cleanVariants.filter((v) => v.trackStock);
+    const trackedTotal =
+      trackedGroups.length === 2
+        ? comboTotal(trackedGroups)
+        : trackedGroups.length === 1
+          ? trackedGroups[0].stock.reduce((s, n) => s + n, 0)
+          : null;
 
     const data = {
       ...form,
@@ -972,13 +994,17 @@ export default function ProductsPage() {
     setForm((f) => ({ ...f, attributes: { ...f.attributes, [key]: val } }));
 
   // When a group tracks stock, the total is the sum of its options
-  const formTracked = form.variants.find((v) => v.trackStock && v.options?.length);
-  const formTrackedTotal = formTracked
-    ? formTracked.options.reduce(
-        (s, o) => s + (parseInt(formTracked.stock?.[o], 10) || 0),
-        0,
-      )
-    : null;
+  const formTrackedGroups = form.variants.filter((v) => v.trackStock && v.options?.length);
+  const formTracked = formTrackedGroups[0];
+  const formTrackedTotal =
+    formTrackedGroups.length === 2
+      ? comboTotal(formTrackedGroups)
+      : formTracked
+        ? formTracked.options.reduce(
+            (s, o) => s + (parseInt(formTracked.stock?.[o], 10) || 0),
+            0,
+          )
+        : null;
 
   const products = data?.products || [];
   const categories = [
@@ -1795,7 +1821,7 @@ export default function ProductsPage() {
                     />
                     {formTrackedTotal !== null && (
                       <p className="text-[11px] text-dark-400 mt-1">
-                        Total of each {formTracked.name}
+                        Total of each {formTrackedGroups.map((g) => g.name).join(" + ")}
                       </p>
                     )}
                   </div>

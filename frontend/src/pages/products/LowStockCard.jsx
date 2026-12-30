@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Bell } from "lucide-react";
 import toast from "react-hot-toast";
 import { stockAlertAPI } from "../../services/api.js";
+import { choicesFor } from "../../utils/stock.js";
 
 // Low-stock list + the store-wide alert level (products can override it)
 export default function LowStockCard({ products = [] }) {
@@ -34,14 +35,10 @@ export default function LowStockCard({ products = [] }) {
     .filter((p) => p.isActive && p.stockCount !== null && p.stockCount !== undefined)
     .flatMap((p) => {
       const lvl = p.lowStockAlert ?? storeLevel;
-      const g = (p.variants || []).find((v) => v.trackStock && v.options?.length);
-      if (g) {
-        return g.options
-          .map((o, i) => ({
-            key: `${p._id}-${o}`,
-            name: `${p.name} · ${o}`,
-            stock: Math.max(0, Number(g.stock?.[i]) || 0),
-          }))
+      const tracked = choicesFor(p);
+      if (tracked) {
+        return tracked.choices
+          .map((c) => ({ key: `${p._id}-${c.option}`, name: `${p.name} · ${c.option}`, stock: c.left }))
           .filter((r) => r.stock <= lvl);
       }
       return p.stockCount <= lvl

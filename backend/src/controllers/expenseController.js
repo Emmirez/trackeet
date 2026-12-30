@@ -140,10 +140,24 @@ export const createExpense = asyncHandler(async (req, res) => {
 });
 
 export const updateExpense = asyncHandler(async (req, res) => {
+  const { title, amount, category, date, notes } = req.body;
+  const changes = {};
+  if (title !== undefined) {
+    if (!String(title).trim()) throw new AppError("Title is required", 400);
+    changes.title = String(title).trim();
+  }
+  if (amount !== undefined) {
+    if (!(Number(amount) > 0)) throw new AppError("Amount must be greater than 0", 400);
+    changes.amount = Number(amount);
+  }
+  if (category !== undefined) changes.category = category;
+  if (date) changes.date = new Date(date);
+  if (notes !== undefined) changes.notes = notes;
+
   const expense = await Expense.findOneAndUpdate(
     { _id: req.params.id, user: req.user._id },
-    req.body,
-    { new: true },
+    { $set: changes },
+    { new: true, runValidators: true },
   );
   if (!expense) throw new AppError("Expense not found", 404);
   res.json({ success: true, expense });

@@ -453,7 +453,7 @@ export const resumeCheckout = asyncHandler(async (req, res) => {
 
   // Make sure everything is still available (price stays what the customer saw)
   for (const item of order.items) {
-    const p = item.product ? await Product.findById(item.product).select("isActive inStock stockCount name variants") : null;
+    const p = item.product ? await Product.findById(item.product).select("isActive inStock stockCount name variants comboGroups comboStock") : null;
     if (!p || !p.isActive || !p.inStock) throw new AppError(`${item.name} is no longer available`, 400);
     if (p.stockCount !== null && p.stockCount !== undefined && item.quantity > p.stockCount) {
       throw new AppError(`Only ${p.stockCount} ${item.name} left in stock`, 400);

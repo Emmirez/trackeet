@@ -6,6 +6,7 @@ import { reviewAPI } from "../../../services/api.js";
 import toast from "react-hot-toast";
 import { useCheckout } from "./CheckoutContext.jsx";
 import { useCart } from "../../../context/CartContext.jsx";
+import { stockLeft, optionLeft } from "../../../utils/stock.js";
 
 const fmtN = (n) => "₦" + (n || 0).toLocaleString("en-NG");
 
@@ -222,7 +223,7 @@ export default function StoreProductModal({
     // Groups with only one option (e.g. one colour) are picked automatically
     const auto = {};
     (Array.isArray(product?.variants) ? product.variants : []).forEach((v) => {
-      const soldOut = v.trackStock && (Number(v.stock?.[0]) || 0) <= 0;
+      const soldOut = optionLeft(product, v.name, v.options?.[0]) === 0;
       if (v.options?.length === 1 && !soldOut) auto[v.name] = v.options[0];
     });
     setSelectedVariants(auto);
@@ -234,7 +235,7 @@ export default function StoreProductModal({
     setReviewPhone("");
     setReviewRating(0);
     setReviewComment("");
-  }, [product]);
+  }, [product?._id]);
 
   const { data: reviewData } = useQuery({
     queryKey: ["reviews", product?._id],
@@ -298,13 +299,7 @@ export default function StoreProductModal({
     return acc;
   }, []);
 
-  // Stock per option (one group, e.g. Shoe Size)
-  const tracked = variantList.find((v) => v.trackStock && v.options?.length);
-  const leftFor = (option) => {
-    if (!tracked) return null;
-    const i = tracked.options.indexOf(option);
-    return i === -1 ? 0 : Math.max(0, Number(tracked.stock?.[i]) || 0);
-  };
+
 
   const showVariants =
     variantList.length > 0 && !NO_VARIANT_CATEGORIES.includes(category);
@@ -313,9 +308,7 @@ export default function StoreProductModal({
   const autoPicked = Object.fromEntries(
     variantList
       .filter(
-        (v) =>
-          v.options?.length === 1 &&
-          !(tracked?.name === v.name && leftFor(v.options[0]) === 0),
+        (v) => v.options?.length === 1 && optionLeft(product, v.name, v.options[0]) !== 0,
       )
       .map((v) => [v.name, v.options[0]]),
   );
@@ -336,10 +329,8 @@ export default function StoreProductModal({
   };
 
   // Most the buyer can take: what's left in the chosen size, or the product total
-  const pickedTracked = tracked ? chosenVariants[tracked.name] : null;
-  const maxQty = pickedTracked
-    ? leftFor(pickedTracked)
-    : product.stockCount ?? Infinity;
+  const exactLeft = stockLeft(product, chosenVariants);
+  const maxQty = exactLeft ?? product.stockCount ?? Infinity;
 
   // Stops the action and points the buyer to the missing choice
   const missingVariant = () => {
@@ -554,8 +545,7 @@ export default function StoreProductModal({
                         </p>
                         <div className="flex gap-2 flex-wrap">
                           {variant.options.map((option) => {
-                            const left =
-                              tracked?.name === variant.name ? leftFor(option) : null;
+                            const left = optionLeft(product, variant.name, option, chosenVariants);
                             const soldOut = left === 0;
                             return (
                               <button
@@ -568,8 +558,12 @@ export default function StoreProductModal({
                                     [variant.name]:
                                       prev[variant.name] === option ? null : option,
                                   }));
-                                  if (left !== null)
-                                    setQuantity((q) => Math.min(q, Math.max(1, left)));
+                                  const next = stockLeft(product, {
+                                    ...chosenVariants,
+                                    [variant.name]: option,
+                                  });
+                                  if (next !== null)
+                                    setQuantity((q) => Math.min(q, Math.max(1, next)));
                                 }}
                                 className={`px-3 py-1.5 rounded-xl text-sm font-semibold border-2 transition-all ${
                                   soldOut
@@ -584,19 +578,16 @@ export default function StoreProductModal({
                             );
                           })}
                         </div>
-                        {tracked?.name === variant.name &&
-                          selectedVariants[variant.name] &&
-                          leftFor(selectedVariants[variant.name]) <= 5 && (
-                            <p className="text-xs font-bold text-red-500 mt-1.5">
-                              🔥 Only {leftFor(selectedVariants[variant.name])} left in{" "}
-                              {selectedVariants[variant.name]}
-                            </p>
-                          )}
+
                       </div>
                     ))}
                   </div>
                 )}
-
+              {exactLeft !== null && exactLeft <= 5 && (
+                <p className="text-xs font-bold text-red-500">
+                  🔥 Only {exactLeft} left of this choice
+                </p>
+              )}
               {/* Quantity selector — hide for service-based categories */}
               {![
                 "beauty",

@@ -380,7 +380,7 @@ export default function ExpensesPage() {
                       <div className="flex items-center gap-2 flex-shrink-0">
                         <p className="text-sm font-black text-danger">{fmt.naira(exp.amount)}</p>
                         <button onClick={(e) => { e.stopPropagation(); handleDelete(exp) }}
-                          className="p-1.5 rounded-lg opacity-0 group-hover:opacity-100 hover:bg-danger-light text-dark-300 hover:text-danger transition-all">
+                          className="p-1.5 rounded-lg sm:opacity-0 sm:group-hover:opacity-100 hover:bg-danger-light text-dark-300 hover:text-danger transition-all">
                           <Trash2 size={14}/>
                         </button>
                       </div>

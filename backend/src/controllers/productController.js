@@ -5,7 +5,7 @@ import User from "../models/User.js";
 import WhatsAppSettings from "../models/WhatsAppSettings.js";
 import Review from "../models/Review.js";
 import { logActivity } from "../utils/activityLogger.js";
-import { normalizeVariants } from "../utils/variantStock.js";
+import { normalizeVariants, stockChoices } from "../utils/variantStock.js";
 import { storeClosedInfo } from "../utils/storeStatus.js";
 
 const PLAN_LIMITS = {
@@ -105,6 +105,8 @@ export const createProduct = asyncHandler(async (req, res) => {
     tags: Array.isArray(tags) ? tags : tags ? [tags] : [],
     whatsappOrderable: whatsappOrderable !== false,
     variants: nv.variants,
+    comboGroups: nv.comboGroups,
+    comboStock: nv.comboStock,
   });
 
   await logActivity({
@@ -154,6 +156,8 @@ export const updateProduct = asyncHandler(async (req, res) => {
   if (req.body.variants !== undefined) {
     const nv = normalizeVariants(req.body.variants);
     product.variants = nv.variants;
+    product.comboGroups = nv.comboGroups;
+    product.comboStock = nv.comboStock;
     if (nv.total !== null) {
       product.stockCount = nv.total;
       product.inStock = nv.total > 0;
@@ -164,13 +168,10 @@ export const updateProduct = asyncHandler(async (req, res) => {
   if (product.stockCount === null || product.stockCount > alertLevel) product.lowStockNotifiedAt = null;
 
   // Sizes restocked above the alert level can alert again later
-  const tg = (product.variants || []).find((v) => v.trackStock && v.options?.length);
-  product.lowStockOptions = tg
-    ? (product.lowStockOptions || []).filter((o) => {
-        const i = tg.options.indexOf(o);
-        return i !== -1 && (Number(tg.stock?.[i]) || 0) <= alertLevel;
-      })
-    : [];
+  const choices = stockChoices(product);
+  product.lowStockOptions = (product.lowStockOptions || []).filter((o) =>
+    choices?.some((c) => c.option === o && c.left <= alertLevel),
+  );
   await product.save();
 
   await logActivity({

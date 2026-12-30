@@ -162,11 +162,15 @@ export default function VariantEditor({ category, variants = [], onChange, stock
     if (fresh.length) update(index, { options: [...current, ...fresh] });
   };
 
-  // Only one group per product can track stock
-  const toggleTrack = (index) =>
+  // Up to two groups can track stock (e.g. size + color)
+  const toggleTrack = (index) => {
+    const on = variants.filter((v) => v.trackStock).length;
     onChange(
-      variants.map((v, i) => ({ ...v, trackStock: i === index ? !v.trackStock : false })),
+      variants.map((v, i) =>
+        i === index ? { ...v, trackStock: !v.trackStock && on < 2 } : v,
+      ),
     );
+  };
 
   const setStock = (index, opt, val) =>
     update(index, {
@@ -181,6 +185,16 @@ export default function VariantEditor({ category, variants = [], onChange, stock
         : [...current, opt],
     });
   };
+
+  const tracked = variants
+    .map((v, index) => ({ ...v, index }))
+    .filter((v) => v.trackStock && v.options.length);
+  const paired = tracked.length === 2;
+
+  const setCombo = (key, val) =>
+    update(tracked[0].index, {
+      combo: { ...(tracked[0].combo || {}), [key]: val.replace(/\D/g, "") },
+    });
 
   return (
     <div className="border-t border-dark-100 dark:border-gray-700 pt-3 space-y-3">
@@ -247,7 +261,7 @@ export default function VariantEditor({ category, variants = [], onChange, stock
           />
 
           {/* Selected options — with a stock box when tracking stock */}
-          {variant.options.length > 0 && variant.trackStock ? (
+          {variant.options.length > 0 && variant.trackStock && !paired ? (    
             <div className="grid grid-cols-2 gap-2">
               {variant.options.map((opt) => (
                 <div
@@ -333,6 +347,47 @@ export default function VariantEditor({ category, variants = [], onChange, stock
           )}
         </div>
       ))}
+
+      {stockEnabled && paired && (
+        <div className="p-3 bg-gray-50 dark:bg-dark rounded-xl">
+          <p className="text-xs font-semibold text-dark dark:text-white mb-2">
+            📦 How many of each {tracked[0].name} + {tracked[1].name}?
+          </p>
+          <div className="overflow-x-auto">
+            <table className="text-xs text-dark dark:text-white">
+              <thead>
+                <tr>
+                  <th />
+                  {tracked[1].options.map((b) => (
+                    <th key={b} className="px-1 pb-1 font-semibold whitespace-nowrap">{b}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {tracked[0].options.map((a) => (
+                  <tr key={a}>
+                    <th className="pr-2 text-left font-semibold whitespace-nowrap">{a}</th>
+                    {tracked[1].options.map((b) => {
+                      const key = JSON.stringify([a, b]);
+                      return (
+                        <td key={b} className="p-1">
+                          <input
+                            inputMode="numeric"
+                            value={tracked[0].combo?.[key] ?? ""}
+                            onChange={(e) => setCombo(key, e.target.value)}
+                            placeholder="0"
+                            className="w-14 text-center rounded-lg border border-dark-200 dark:border-gray-600 bg-transparent py-1.5 outline-none focus:border-primary"
+                          />
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -838,19 +838,15 @@ export default function CreateInvoicePage() {
   };
 
   // Link a line to a product — paid invoice takes it out of stock
-  const pickProduct = (p, option = null) => {
-    const g = option ? (p.variants || []).find((v) => v.trackStock) : null;
-    const left = g
-      ? Math.max(0, Number(g.stock?.[g.options.indexOf(option)]) || 0)
-      : p.stockCount ?? null;
+  const pickProduct = (p, choice = null) => {
     const a = [...items];
     a[productPickerFor] = {
       ...a[productPickerFor],
-      name: g ? `${p.name} (${g.name} ${option})` : p.name,
+      name: choice ? `${p.name} (${choice.label})` : p.name,
       unitPrice: p.price || 0,
       product: p._id,
-      option,
-      stockCount: left,
+      option: choice?.option || null,
+      stockCount: choice ? choice.left : p.stockCount ?? null,
     };
     setItems(a);
     setProductPickerFor(null);
@@ -1093,7 +1089,6 @@ export default function CreateInvoicePage() {
           )}      
 
           {/* Items */}
-          <div className="card space-y-3"></div>
           <div className="card space-y-3">
             <div className="flex items-center justify-between">
               <label className="label mb-0">Items *</label>

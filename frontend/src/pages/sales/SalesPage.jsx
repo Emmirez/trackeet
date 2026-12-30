@@ -188,24 +188,21 @@ export default function SalesPage() {
     a[i] = { ...a[i], name: v, product: null, option: null, stockLeft: null };
     setItems(a);
   };
-  const pickProduct = (p, option = null) => {
-    const g = option ? (p.variants || []).find((v) => v.trackStock) : null;
-    const left = g
-      ? Math.max(0, Number(g.stock?.[g.options.indexOf(option)]) || 0)
-      : p.stockCount ?? null;
+  const pickProduct = (p, choice = null) => {
+    const left = choice ? choice.left : p.stockCount ?? null;
     const a = [...items];
     a[pickerFor] = {
       ...a[pickerFor],
-      name: g ? `${p.name} (${g.name} ${option})` : p.name,
+      name: choice ? `${p.name} (${choice.label})` : p.name,
       unitPrice: p.price,
       product: p._id,
-      option,
+      option: choice?.option || null,
       stockLeft: left,
     };
     setItems(a);
     setPickerFor(null);
     if (left !== null && left <= 0) {
-      toast(g ? `${g.name} ${option} shows 0 in stock` : "This product shows 0 in stock", { icon: "⚠️" });
+      toast(`${choice ? choice.label : "This product"} shows 0 in stock`, { icon: "⚠️" });
     }
   };
 
