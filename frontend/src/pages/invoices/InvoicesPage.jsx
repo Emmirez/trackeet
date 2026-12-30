@@ -67,13 +67,14 @@ export default function InvoicesPage() {
     queryFn: () => invoiceAPI.getAll(params).then((r) => r.data),
   });
 
-  const { mutate: del } = useMutation({
-    mutationFn: invoiceAPI.delete,
-    onSuccess: () => {
-      toast.success("Deleted");
-      qc.invalidateQueries(["invoices"]);
-    },
-  });
+const { mutate: del } = useMutation({
+  mutationFn: invoiceAPI.delete,
+  onSuccess: () => {
+    toast.dismiss();
+    toast.success("Deleted", { duration: 4000 });
+    qc.invalidateQueries({ queryKey: ["invoices"] });
+  },
+});
 
   const invoices = data?.invoices || [];
   const monthRevenue = data?.monthRevenue || 0;
