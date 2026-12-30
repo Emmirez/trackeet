@@ -1080,13 +1080,13 @@ export default function CreateInvoicePage() {
             </div>
           )}
 
-            {/* Product Picker Modal */}
+          {/* Product Picker Modal */}
           {productPickerFor !== null && (
             <ProductPickerModal
               onPick={pickProduct}
               onClose={() => setProductPickerFor(null)}
             />
-          )}      
+          )}
 
           {/* Items */}
           <div className="card space-y-3">
@@ -1114,10 +1114,11 @@ export default function CreateInvoicePage() {
                   <button
                     type="button"
                     onClick={() => setProductPickerFor(i)}
-                    className="p-2 rounded-lg border border-dark-200 dark:border-gray-600 text-dark-400 hover:text-primary hover:border-primary transition-colors"
+                    className="px-3 py-2 rounded-xl border border-dark-200 dark:border-gray-600 text-primary hover:border-primary hover:bg-primary-light dark:hover:bg-primary/10 transition-colors flex items-center justify-center gap-2 text-sm font-semibold flex-shrink-0"
                     title="Pick from your products"
                   >
-                    <Package size={15} />
+                    <span className="text-base">📦</span>
+                    Products
                   </button>
                   {items.length > 1 && (
                     <button
@@ -1132,7 +1133,8 @@ export default function CreateInvoicePage() {
                   <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-primary-light dark:bg-primary/10">
                     <p className="text-[11px] font-semibold text-primary truncate">
                       📦 From your products
-                      {item.stockCount != null && ` · ${item.stockCount} in stock`}
+                      {item.stockCount != null &&
+                        ` · ${item.stockCount} in stock`}
                     </p>
                     <button
                       type="button"
@@ -1250,7 +1252,9 @@ export default function CreateInvoicePage() {
                     🚚 Delivery
                   </span>
                   <span className="font-semibold text-warning">
-                    {deliveryFee > 0 ? `${fmt(deliveryFee)} to rider` : "Pay on Delivery"}
+                    {deliveryFee > 0
+                      ? `${fmt(deliveryFee)} to rider`
+                      : "Pay on Delivery"}
                   </span>
                 </div>
               )}
@@ -1465,15 +1469,26 @@ export default function CreateInvoicePage() {
                   <label className="label">Delivery Method</label>
                   <div className="grid grid-cols-2 gap-2">
                     {[
-                      { value: "home", label: "🏠 Home delivery", desc: "Rider takes it to the customer" },
-                      { value: "park", label: "🚌 Park pickup", desc: "Sent by waybill to a motor park" },
+                      {
+                        value: "home",
+                        label: "🏠 Home delivery",
+                        desc: "Rider takes it to the customer",
+                      },
+                      {
+                        value: "park",
+                        label: "🚌 Park pickup",
+                        desc: "Sent by waybill to a motor park",
+                      },
                     ].map((opt) => (
                       <button
                         key={opt.value}
                         type="button"
                         onClick={() => {
                           setDeliveryMode(opt.value);
-                          if (opt.value === "park" && deliveryFeeType === "pay_on_delivery")
+                          if (
+                            opt.value === "park" &&
+                            deliveryFeeType === "pay_on_delivery"
+                          )
                             setDeliveryFeeType("none");
                         }}
                         className={`p-3 rounded-xl border-2 text-left text-sm font-semibold transition-all ${
@@ -1483,7 +1498,9 @@ export default function CreateInvoicePage() {
                         }`}
                       >
                         <p>{opt.label}</p>
-                        <p className="text-[10px] font-normal opacity-70 mt-0.5">{opt.desc}</p>
+                        <p className="text-[10px] font-normal opacity-70 mt-0.5">
+                          {opt.desc}
+                        </p>
                       </button>
                     ))}
                   </div>
@@ -1504,7 +1521,9 @@ export default function CreateInvoicePage() {
                     {deliveryMode === "park" ? (
                       <>
                         Customer's Address{" "}
-                        <span className="text-dark-400 font-normal">(optional)</span>
+                        <span className="text-dark-400 font-normal">
+                          (optional)
+                        </span>
                       </>
                     ) : (
                       "Delivery Address"
@@ -1552,26 +1571,33 @@ export default function CreateInvoicePage() {
                         desc: "Customer pays delivery fee to rider",
                       },
                     ]
-                      .filter((opt) => !(deliveryMode === "park" && opt.value === "pay_on_delivery"))
+                      .filter(
+                        (opt) =>
+                          !(
+                            deliveryMode === "park" &&
+                            opt.value === "pay_on_delivery"
+                          ),
+                      )
                       .map((opt) => (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        onClick={() => setDeliveryFeeType(opt.value)}
-                        className={`p-3 rounded-xl border-2 text-left text-sm font-semibold transition-all ${
-                          deliveryFeeType === opt.value
-                            ? "border-primary bg-primary-light text-primary"
-                            : "border-dark-200 dark:border-gray-700 text-dark-400"
-                        }`}
-                      >
-                        <p>{opt.label}</p>
-                        <p className="text-[10px] font-normal opacity-70 mt-0.5">
-                          {opt.desc}
-                        </p>
-                      </button>
-                    ))}
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => setDeliveryFeeType(opt.value)}
+                          className={`p-3 rounded-xl border-2 text-left text-sm font-semibold transition-all ${
+                            deliveryFeeType === opt.value
+                              ? "border-primary bg-primary-light text-primary"
+                              : "border-dark-200 dark:border-gray-700 text-dark-400"
+                          }`}
+                        >
+                          <p>{opt.label}</p>
+                          <p className="text-[10px] font-normal opacity-70 mt-0.5">
+                            {opt.desc}
+                          </p>
+                        </button>
+                      ))}
                   </div>
-                  {(deliveryFeeType === "fixed" || deliveryFeeType === "pay_on_delivery") && (
+                  {(deliveryFeeType === "fixed" ||
+                    deliveryFeeType === "pay_on_delivery") && (
                     <div className="mt-2">
                       <label className="label">
                         {deliveryFeeType === "fixed" ? (
@@ -1681,24 +1707,25 @@ export default function CreateInvoicePage() {
           </div>
 
           {/* Actions */}
-          <div className="flex gap-3 pb-6">
+          <div className="flex gap-2 pb-4">
             <button
               onClick={() => submit(true)}
               disabled={isPending}
-              className="btn btn-secondary flex-1 py-3"
+              className="btn btn-secondary flex-1 !py-2 !px-3 !text-sm"
             >
-              <Save size={16} /> Save Draft
+              <Save size={14} /> Save Draft
             </button>
+
             <button
               onClick={() => submit(false)}
               disabled={isPending}
-              className="btn btn-primary flex-1 py-3"
+              className="btn btn-primary flex-1 !py-2 !px-3 !text-sm"
             >
               {isPending ? (
                 "Creating..."
               ) : (
                 <>
-                  <Send size={16} /> Create Invoice
+                  <Send size={14} /> Create Invoice
                 </>
               )}
             </button>

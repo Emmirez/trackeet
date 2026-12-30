@@ -600,7 +600,7 @@ export default function InvoiceDetailPage() {
       {/* Delivery Update Modal */}
       {showDeliveryUpdate && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-4">
-          <div className="bg-white dark:bg-surface rounded-3xl shadow-2xl w-full max-w-md">
+          <div className="bg-white dark:bg-surface rounded-3xl shadow-2xl w-full max-w-sm">
             <div className="flex items-center justify-between p-5 border-b border-dark-200 dark:border-gray-700">
               <h3 className="font-bold text-dark dark:text-white">
                 Update Delivery Status
@@ -810,8 +810,8 @@ export default function InvoiceDetailPage() {
       {/* Mark as Paid modal */}
       {showMarkPaid && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-4">
-          <div className="bg-white dark:bg-surface rounded-3xl shadow-2xl w-full max-w-md">
-            <div className="flex items-center justify-between p-5 border-b border-dark-200 dark:border-gray-700">
+          <div className="bg-white dark:bg-surface rounded-2xl shadow-2xl w-full max-w-md">
+            <div className="flex items-center justify-between px-4 py-2.5 border-b border-dark-200 dark:border-gray-700">
               <h3 className="font-bold text-dark dark:text-white">
                 Record Payment
               </h3>
@@ -822,7 +822,7 @@ export default function InvoiceDetailPage() {
                 <X size={18} className="text-dark-400" />
               </button>
             </div>
-            <div className="p-5 space-y-4">
+        <div className="p-4 space-y-3">   
               <div className="p-3 bg-primary-light dark:bg-primary/10 rounded-xl">
                 <div className="flex justify-between text-sm">
                   <span className="text-dark-500 dark:text-gray-400">
@@ -921,7 +921,7 @@ export default function InvoiceDetailPage() {
       {/* Update Transaction modal — for quick records */}
       {showUpdateTx && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-4">
-          <div className="bg-white dark:bg-surface rounded-3xl shadow-2xl w-full max-w-md">
+          <div className="bg-white dark:bg-surface rounded-2xl shadow-2xl w-full max-w-sm max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between p-5 border-b border-dark-200 dark:border-gray-700">
               <h3 className="font-bold text-dark dark:text-white">
                 Update Transaction
@@ -1025,7 +1025,7 @@ export default function InvoiceDetailPage() {
       )}
 
       {/* Action buttons */}
-      <div className="grid grid-cols-2 gap-3 pb-6 ">
+      <div className="grid grid-cols-2 gap-1.5 pb-2">
         <button
           onClick={async () => {
             if (sendingWhatsApp) return;
@@ -1042,12 +1042,12 @@ export default function InvoiceDetailPage() {
             }
           }}
           disabled={sendingWhatsApp}
-          className="whatsapp-btn disabled:opacity-70 "
+          className="whatsapp-btn !min-h-0 !h-10 !py-1.5 text-xs disabled:opacity-70"
         >
           {sendingWhatsApp ? (
-            <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+            <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
           ) : (
-            <img src="/whatsapp.svg" className="w-5 h-5" alt="WA" />
+            <img src="/whatsapp.svg" className="w-4 h-4" alt="WA" />
           )}
           {sendingWhatsApp ? "Sending..." : "Send Receipt"}
         </button>
@@ -1055,40 +1055,40 @@ export default function InvoiceDetailPage() {
         <button
           onClick={downloadPDF}
           disabled={generatingPDF}
-          className="btn btn-secondary  "
+          className="btn btn-secondary !min-h-0 !h-10 !py-1.5 text-xs"
         >
-          <Download size={16} />{" "}
+          <Download size={14} />
           {generatingPDF ? "Generating..." : "Download PDF"}
         </button>
 
-        {/* Quick record — Update Transaction */}
+        {/* Quick record */}
         {(inv.type === "quick" || inv.txStatus) && !isFullyPaid && (
           <button
             onClick={() => setShowUpdateTx(true)}
-            className="btn btn-primary col-span-2"
+            className="btn btn-primary col-span-2 !min-h-0 !h-10 !py-1.5 text-xs"
           >
-            <Zap size={16} /> Update Transaction
+            <Zap size={14} /> Update Transaction
           </button>
         )}
 
-        {/* Standard invoice — Mark as Paid */}
+        {/* Standard invoice */}
         {inv.type !== "quick" && !isFullyPaid && (
           <button
             onClick={() => setShowMarkPaid(true)}
-            className="btn btn-success col-span-2"
+            className="btn btn-success col-span-2 !min-h-0 !h-10 !py-1.5 text-xs"
           >
-            <CheckCircle size={16} />
+            <CheckCircle size={14} />
             {isPartial ? "Record Balance" : "Mark as Paid"}
           </button>
         )}
 
-        {/* Refund — show for paid or partial invoices */}
+        {/* Refund */}
         {(isFullyPaid || isPartial) && inv.status !== "refunded" && (
           <button
             onClick={() => setShowRefund(true)}
-            className="col-span-2 flex items-center justify-center gap-1.5 text-xs font-semibold text-danger hover:text-danger/70 transition-colors py-1"
+            className="col-span-2 flex items-center justify-center gap-1 text-xs font-semibold text-danger hover:text-danger/70 transition-colors py-1"
           >
-            <RefreshCw size={14} /> Refund Invoice
+            <RefreshCw size={13} /> Refund Invoice
           </button>
         )}
       </div>
@@ -1096,7 +1096,7 @@ export default function InvoiceDetailPage() {
       {/* Refund Modal */}
       {showRefund && (
         <div className="fixed inset-0 bg-black/60 z-50 flex items-end sm:items-center justify-center p-4">
-          <div className="bg-white dark:bg-surface rounded-3xl shadow-2xl w-full max-w-md">
+          <div className="bg-white dark:bg-surface rounded-2xl shadow-2xl w-full max-w-sm max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between p-5 border-b border-dark-200 dark:border-gray-700">
               <h3 className="font-bold text-dark dark:text-white">
                 Refund Invoice

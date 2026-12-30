@@ -112,32 +112,43 @@ export default function ReferralPage() {
         ))}
       </div>
 
+
       {/* Referral link */}
-      <div className="card space-y-3">
+      <div className="card !p-3 space-y-2">
         <p className="font-bold text-dark dark:text-white text-sm">
           Your Referral Link
         </p>
-        <div className="flex items-center gap-2 p-3 bg-gray-50 dark:bg-dark rounded-xl border border-dark-200 dark:border-gray-700">
+
+        <div className="flex items-center gap-2 px-3 py-2 bg-gray-50 dark:bg-dark rounded-xl border border-dark-200 dark:border-gray-700">
           <p className="flex-1 text-xs text-dark-400 truncate font-mono">
             {referralLink || "Loading..."}
           </p>
           <button
             onClick={copyLink}
-            className="btn btn-ghost p-1.5 hover:text-primary flex-shrink-0"
+            className="btn btn-ghost !p-1 hover:text-primary flex-shrink-0"
           >
-            <Copy size={16} />
+            <Copy size={14} />
           </button>
         </div>
+
         <div className="grid grid-cols-2 gap-2">
-          <button onClick={copyLink} className="btn btn-secondary btn-sm">
-            <Copy size={14} /> Copy Link
+          <button
+            onClick={copyLink}
+            className="btn btn-secondary btn-sm !min-h-0 !h-9 !py-1 text-xs"
+          >
+            <Copy size={13} /> Copy Link
           </button>
-          <button onClick={shareWhatsApp} className="whatsapp-btn btn-sm">
-            <img src="/whatsapp.svg" className="w-4 h-4" alt="WA" />
+
+          <button
+            onClick={shareWhatsApp}
+            className="whatsapp-btn btn-sm !min-h-0 !h-9 !py-1 text-xs"
+          >
+            <img src="/whatsapp.svg" className="w-3.5 h-3.5" alt="WA" />
             Share on WhatsApp
           </button>
         </div>
       </div>
+ 
 
       {/* Referral code */}
       <div className="card flex items-center justify-between">

@@ -52,6 +52,7 @@ export default function InvoicesPage() {
   const [search, setSearch] = useState("");
   const [activeTab, setActiveTab] = useState("list");
   const [selectedDate, setSelectedDate] = useState(now);
+  const [toDelete, setToDelete] = useState(null);
 
   const isCurrentMonth = selectedDate.isSame(now, "month");
 
@@ -474,50 +475,55 @@ export default function InvoicesPage() {
                           />
                         </button>
                         <button
-                          onClick={() => {
-                            toast(
-                              (t) => (
-                                <div className="flex flex-col gap-2">
-                                  <p className="text-sm font-semibold">
-                                    Delete {inv.invoiceNumber}?
-                                  </p>
-                                  <p className="text-xs text-dark-400">
-                                    Its payment records will be removed
-                                    {inv.stockDeducted ? " and its items returned to stock" : ""}.
-                                    If this sale really happened, don't delete it.
-                                  </p>
-                                  <div className="flex gap-2">
-                                    <button
-                                      onClick={() => {
-                                        del(inv._id);
-                                        toast.dismiss(t.id);
-                                      }}
-                                      className="px-3 py-1 bg-danger text-white text-xs font-bold rounded-lg"
-                                    >
-                                      Delete
-                                    </button>
-                                    <button
-                                      onClick={() => toast.dismiss(t.id)}
-                                      className="px-3 py-1 bg-gray-100 text-dark text-xs font-bold rounded-lg"
-                                    >
-                                      Cancel
-                                    </button>
-                                  </div>
-                                </div>
-                              ),
-                              { duration: 8000 },
-                            );
-                          }}
+                          onClick={() => setToDelete(inv)}
                           className="btn btn-ghost p-2 btn-sm hover:text-danger"
                         >
                           <Trash2 size={14} />
-                        </button>
+                        </button>                    
                       </div>
                     </div>
                   );
                 })}
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {toDelete && (
+        <div
+          className="fixed inset-0 z-[60] bg-black/40 flex items-center justify-center p-4"
+          onClick={() => setToDelete(null)}
+        >
+          <div
+            className="bg-white dark:bg-surface w-full max-w-sm rounded-3xl p-5 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <p className="font-bold text-dark dark:text-white">
+              Delete {toDelete.invoiceNumber}?
+            </p>
+            <p className="text-sm text-dark-400">
+              Its payment records will be removed
+              {toDelete.stockDeducted ? " and its items returned to stock" : ""}.
+              If this sale really happened, don't delete it.
+            </p>
+            <div className="flex gap-2">
+              <button
+                onClick={() => setToDelete(null)}
+                className="flex-1 py-2.5 rounded-xl bg-gray-100 text-dark text-sm font-bold"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => {
+                  del(toDelete._id);
+                  setToDelete(null);
+                }}
+                className="flex-1 py-2.5 rounded-xl bg-danger text-white text-sm font-bold"
+              >
+                Delete
+              </button>
+            </div>
           </div>
         </div>
       )}

@@ -463,6 +463,7 @@ export default function ReportsPage() {
         </div>
       )}
 
+
       {/* Export */}
       <button
         onClick={() =>
@@ -477,10 +478,11 @@ export default function ReportsPage() {
             })
             .catch(() => {})
         }
-        className="btn btn-secondary w-full pb-6"
+        className="btn btn-secondary w-full !min-h-0 !h-10 !py-1.5 text-sm"
       >
-        <Download size={16} /> Export Report PDF
+        <Download size={15} /> Export Report PDF
       </button>
+
     </div>
   );
 }
