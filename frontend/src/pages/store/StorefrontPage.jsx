@@ -40,6 +40,7 @@ import OrderTrackingModal from "./components/OrderTrackingModal.jsx";
 import { trackingAPI } from "../../services/api.js";
 import { subscriberAPI } from "../../services/api.js";
 import toast from "react-hot-toast";
+import StoreFaq from "./components/StoreFaq.jsx";
 
 const STORE_THEMES = {
   fashion: FashionStore,
@@ -481,6 +482,8 @@ function StoreContent({
           isWishlisted={isWishlisted}
         />
       </div>
+
+      <StoreFaq storeName={store.storeName} />
 
       {/* Newsletter */}
       <div className="px-4 mb-4">

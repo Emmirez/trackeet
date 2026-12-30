@@ -29,6 +29,7 @@ import CustomDomainTab from "./CustomDomainTab.jsx";
 import MetaPixelCard from "./MetaPixelCard.jsx";
 import StoreStatusCard from "./StoreStatusCard.jsx";
 import { Globe } from "lucide-react";
+import StoreFaqCard from "./StoreFaqCard.jsx";
 
 function BusinessTab({
   user,
@@ -1412,6 +1413,7 @@ export default function SettingsPage() {
       {activeTab === "store" && (
         <div className="space-y-4">
           <StoreStatusCard />
+          <StoreFaqCard />
           <StoreInfoTab
             user={data?.user || user}
             updateUser={updateUser}

@@ -351,3 +351,10 @@ export const helpAPI = {
   adminDelete: (id) => api.delete(`/help/admin/articles/${id}`),
   adminUpdateSupport: (d) => api.put("/help/admin/support", d),
 };
+
+export const faqAPI = {
+  getPublic: (storeName) => api.get(`/faq/store/${storeName}`),
+  get: () => api.get("/faq"),
+  update: (d) => api.put("/faq", d),
+  reset: () => api.delete("/faq"),
+};

@@ -55,6 +55,7 @@ import referralRoutes from "./routes/referral.js";
 import storeCouponRoutes from "./routes/storeCoupons.js";
 
 import ogRoutes from "./routes/og.js";
+import faqRoutes from "./routes/faq.js";
 
 const app = express();
 const server = http.createServer(app);
@@ -272,6 +273,8 @@ app.use("/api/track", trackingRoutes);
 app.use("/api/subscribers", subscriberRoutes);
 app.use("/api/referral", referralRoutes);
 app.use("/api/store-coupons", storeCouponRoutes);
+
+app.use("/api/faq", faqRoutes);
 
 app.use("/api/og", ogRoutes);
 app.use(maintenanceCheck);
