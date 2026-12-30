@@ -69,10 +69,23 @@ export default function InvoicesPage() {
 
 const { mutate: del } = useMutation({
   mutationFn: invoiceAPI.delete,
+
   onSuccess: () => {
     toast.dismiss();
-    toast.success("Deleted", { duration: 4000 });
+    toast.success("Invoice deleted successfully", {
+      id: "invoice-delete",
+      duration: 3000,
+    });
+
     qc.invalidateQueries({ queryKey: ["invoices"] });
+  },
+
+  onError: (err) => {
+    toast.dismiss();
+    toast.error(
+      err.response?.data?.message || "Failed to delete invoice",
+      { duration: 4000 },
+    );
   },
 });
 
@@ -484,14 +497,17 @@ const { mutate: del } = useMutation({
                                   </p>
                                   <p className="text-xs text-dark-400">
                                     Its payment records will be removed
-                                    {inv.stockDeducted ? " and its items returned to stock" : ""}.
-                                    If this sale really happened, don't delete it.
+                                    {inv.stockDeducted
+                                      ? " and its items returned to stock"
+                                      : ""}
+                                    . If this sale really happened, don't delete
+                                    it.
                                   </p>
                                   <div className="flex gap-2">
                                     <button
                                       onClick={() => {
-                                        del(inv._id);
                                         toast.dismiss(t.id);
+                                        del(inv._id);
                                       }}
                                       className="px-3 py-1 bg-danger text-white text-xs font-bold rounded-lg"
                                     >
