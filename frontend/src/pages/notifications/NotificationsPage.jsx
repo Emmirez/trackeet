@@ -62,31 +62,36 @@ export default function NotificationsPage() {
   return (
     <div className="space-y-5 animate-fade-in">
       {/* Header */}
-      <div className="section-header">
-        <div>
-          <PageTitle></PageTitle>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3">
+          <PageTitle />
           {unread > 0 && (
-            <p className="text-sm text-dark-400">{unread} unread</p>
+            <p className="text-sm text-dark-400 whitespace-nowrap">
+              {unread} unread
+            </p>
           )}
         </div>
-        <div className="flex items-center gap-2">
-          {unread > 0 && (
-            <button
-              onClick={() => markAll()}
-              className="btn btn-ghost btn-sm text-primary border border-primary/30"
-            >
-              <CheckCheck size={15} /> Mark all read
-            </button>
-          )}
-          {hasRead && (
-            <button
-              onClick={() => deleteAllRead()}
-              className="btn btn-ghost btn-sm text-danger border border-danger/30"
-            >
-              <Trash2 size={15} /> Clear read
-            </button>
-          )}
-        </div>
+
+        {(unread > 0 || hasRead) && (
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            {unread > 0 && (
+              <button
+                onClick={() => markAll()}
+                className="btn btn-ghost btn-sm flex-1 sm:flex-none justify-center gap-1.5 whitespace-nowrap text-primary border border-primary/30"
+              >
+                <CheckCheck size={15} className="shrink-0" /> Mark all read
+              </button>
+            )}
+            {hasRead && (
+              <button
+                onClick={() => deleteAllRead()}
+                className="btn btn-ghost btn-sm flex-1 sm:flex-none justify-center gap-1.5 whitespace-nowrap text-danger border border-danger/30"
+              >
+                <Trash2 size={15} className="shrink-0" /> Clear read
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {/* List */}
@@ -145,7 +150,7 @@ export default function NotificationsPage() {
                   </div>
 
                   {/* Actions */}
-                  <div className="flex items-center gap-1 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <div className="flex items-center gap-1 flex-shrink-0 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                     {!n.read && (
                       <button
                         onClick={() => markRead(n._id)}
@@ -166,7 +171,7 @@ export default function NotificationsPage() {
 
                   {/* Unread dot */}
                   {!n.read && (
-                    <div className="w-2 h-2 bg-primary rounded-full flex-shrink-0 mt-2 group-hover:opacity-0 transition-opacity" />
+                <div className="w-2 h-2 bg-primary rounded-full flex-shrink-0 mt-2 sm:group-hover:opacity-0 transition-opacity" />  
                   )}
                 </div>
               );
