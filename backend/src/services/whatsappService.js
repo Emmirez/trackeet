@@ -519,30 +519,31 @@ const handleCommerceMessage = async (msg, userId, settings) => {
 //  Store closed by the owner → short notice instead of the shop bot (once every 6 hours per chat)
 const closedNotice = async (userId, phone) => {
   const User = (await import("../models/User.js")).default;
-  const { storeClosedInfo, reopenText } = await import("../utils/storeStatus.js");
+  const { storeClosedInfo, hoursClosedInfo, reopenText } = await import("../utils/storeStatus.js");
   const owner = await User.findById(userId).select(
-    "businessName storeClosed storeClosedReason storeClosedMessage storeReopenAt",
+    "businessName storeClosed storeClosedReason storeClosedMessage storeReopenAt businessHours alwaysOpen",
   );
-  const info = storeClosedInfo(owner);
-  if (!info) return { closed: false };
+  const manual = storeClosedInfo(owner);
+  const byHours = manual ? null : hoursClosedInfo(owner);
+  if (!manual && !byHours) return { closed: false };
 
   const mem = getMemory(userId, phone) || {};
   if (mem.handedOff) return { closed: true, reply: null };
   if (mem.closedNoticeAt && Date.now() - mem.closedNoticeAt < 6 * 3600 * 1000) {
-    return { closed: true, reply: null }; // already told them — let the owner reply
+    return { closed: true, reply: null };
   }
   setMemory(userId, phone, { closedNoticeAt: Date.now() });
 
   const bizName = owner.businessName || "Trackeet";
+  const details = manual
+    ? `${manual.emoji} *${manual.title}*\n\n` +
+      (manual.message ? `${manual.message}\n\n` : "") +
+      (manual.reopenAt ? `We'll be back on *${reopenText(manual.reopenAt)}*.` : `We'll be back soon.`)
+    : `🕗 *We're closed right now*\n\nWe open *${byHours.opens}*.`;
+
   return {
     closed: true,
-    reply:
-      `Hello! 👋 ${info.emoji} *${info.title}*\n\n` +
-      (info.message ? `${info.message}\n\n` : "") +
-      (info.reopenAt
-        ? `We'll be back on *${reopenText(info.reopenAt)}*.\n\n`
-        : `We'll be back soon.\n\n`) +
-      `You can still leave a message and we'll reply when we're back. 🙏\n\n_${bizName}_`,
+    reply: `Hello! 👋 ${details}\n\nYou can still leave a message and we'll reply when we're back. 🙏\n\n_${bizName}_`,
   };
 };
 
@@ -550,7 +551,7 @@ const closedNotice = async (userId, phone) => {
 const handleStandardAutoReply = async (msg, userId) => {
   const User = (await import("../models/User.js")).default;
   const owner = await User.findById(userId).select(
-    "businessName bankName bankAccountNumber bankAccountName",
+    "businessName bankName bankAccountNumber bankAccountName businessHours alwaysOpen",
   );
   const bizName = owner?.businessName || "Trackeet";
   const bankName = owner?.bankName || "Contact us for bank details";
@@ -575,7 +576,8 @@ const handleStandardAutoReply = async (msg, userId) => {
       /\b(hours|open|closed|available|when|time|working hours|office hours)\b/,
     )
   ) {
-    reply = `Hello! 👋 Here are our business hours:\n\n🕗 *Monday — Friday:* 8AM — 6PM\n🕗 *Saturday:* 9AM — 3PM\n❌ *Sunday:* Closed\n\nWe'll respond to all messages within our working hours.\n\n_${bizName}_`;
+    const { hoursText } = await import("../utils/storeStatus.js");
+    reply = `Hello! 👋 Here are our business hours:\n\n${hoursText(owner)}\n\n_${bizName}_`;  
   } else if (
     body.match(
       /\b(contact|call|phone|number|address|location|where|find you)\b/,
@@ -738,14 +740,19 @@ const handleIncomingMessage = async (sock, userId, m) => {
       }
       // Send confirmation to customer
       const User = (await import("../models/User.js")).default;
-      const { storeClosedInfo } = await import("../utils/storeStatus.js");
+      const { storeClosedInfo, hoursClosedInfo } = await import("../utils/storeStatus.js");
       const owner = await User.findById(userId).select(
-        "businessName storeClosed storeClosedReason storeClosedMessage storeReopenAt",
+        "businessName storeClosed storeClosedReason storeClosedMessage storeReopenAt businessHours alwaysOpen",
       );
       const bizName = owner?.businessName || "Trackeet";
-      reply = storeClosedInfo(owner)
-        ? `Hello! 👋 Thanks for your message. We're closed right now and will confirm your order when we're back.\n\n_${bizName}_`
-        : `Hello! 👋 Thank you for your order!\n\n✅ We have received your order and will confirm availability shortly.\n\nWe'll get back to you as soon as possible.\n\n_${bizName}_`;
+      const manual = storeClosedInfo(owner);
+      const byHours = hoursClosedInfo(owner);
+      reply =
+        manual || byHours
+          ? `Hello! 👋 Thanks for your order message. We're closed right now and will confirm it when we're back.` +
+            (!manual && byHours ? `\n\n🕗 We open *${byHours.opens}*.` : "") +
+            `\n\n_${bizName}_`
+          : `Hello! 👋 Thank you for your order!\n\n✅ We have received your order and will confirm availability shortly.\n\nWe'll get back to you as soon as possible.\n\n_${bizName}_`;
     }
 
     //  Standard auto-reply fallback
