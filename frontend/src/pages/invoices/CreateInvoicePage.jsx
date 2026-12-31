@@ -809,10 +809,13 @@ export default function CreateInvoicePage() {
       }
 
       // Send WhatsApp after everything is ready
-      try {
-        if (!isDraft) await invoiceAPI.sendWhatsApp(invoiceId);
-      } catch (err) {
-        // Silent — WhatsApp may not be connected
+      if (!isDraft) {
+        try {
+          await invoiceAPI.sendWhatsApp(invoiceId);
+          toast.success("Invoice sent via WhatsApp!");
+        } catch (err) {
+          toast.error("Invoice created, but WhatsApp didn't send. Tap Send Receipt.");
+        }
       }
 
       if (editId) qc.removeQueries({ queryKey: ["invoice", editId] });
