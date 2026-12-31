@@ -293,8 +293,11 @@ export const changelogAPI = {
 };
 
 export const trackingAPI = {
-  track: (number, store) =>
-    api.get(`/track/${encodeURIComponent(number)}`, { params: store ? { store } : {} }),
+  track: (number, store) => {
+    // Numbers copied from WhatsApp can contain look-alike dashes or spaces
+    const clean = String(number).replace(/[\u2010-\u2015\u2212]/g, "-").replace(/\s/g, "");
+    return api.get(`/track/${encodeURIComponent(clean)}`, { params: store ? { store } : {} });
+  },
 };
 
 export const subscriberAPI = {
