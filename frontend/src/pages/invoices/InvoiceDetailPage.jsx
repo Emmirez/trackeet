@@ -623,9 +623,9 @@ export default function InvoiceDetailPage() {
 
       {/* Delivery Update Modal */}
       {showDeliveryUpdate && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-4">
-          <div className="bg-white dark:bg-surface rounded-3xl shadow-2xl w-full max-w-sm">
-            <div className="flex items-center justify-between p-5 border-b border-dark-200 dark:border-gray-700">
+        <div className="fixed inset-0 !mt-0 bg-black/50 z-[60] flex items-end sm:items-center justify-center p-3">
+          <div className="bg-white dark:bg-surface rounded-3xl shadow-2xl w-full max-w-sm max-h-[calc(100dvh-1.5rem)] flex flex-col overflow-hidden">
+            <div className="flex-shrink-0 flex items-center justify-between p-4 border-b border-dark-200 dark:border-gray-700">
               <h3 className="font-bold text-dark dark:text-white">
                 Update Delivery Status
               </h3>
@@ -641,7 +641,7 @@ export default function InvoiceDetailPage() {
                 <X size={18} className="text-dark-400" />
               </button>
             </div>
-            <div className="p-5 space-y-4">
+            <div className="p-5 space-y-4 flex-1 min-h-0 overflow-y-auto">
               <div>
                 <label className="label">New Status *</label>
                 <div className="grid grid-cols-2 gap-2">
