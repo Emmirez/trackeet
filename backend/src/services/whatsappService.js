@@ -738,9 +738,14 @@ const handleIncomingMessage = async (sock, userId, m) => {
       }
       // Send confirmation to customer
       const User = (await import("../models/User.js")).default;
-      const owner = await User.findById(userId).select("businessName");
+      const { storeClosedInfo } = await import("../utils/storeStatus.js");
+      const owner = await User.findById(userId).select(
+        "businessName storeClosed storeClosedReason storeClosedMessage storeReopenAt",
+      );
       const bizName = owner?.businessName || "Trackeet";
-      reply = `Hello! 👋 Thank you for your order!\n\n✅ We have received your order and will confirm availability shortly.\n\nWe'll get back to you as soon as possible.\n\n_${bizName}_`;
+      reply = storeClosedInfo(owner)
+        ? `Hello! 👋 Thanks for your message. We're closed right now and will confirm your order when we're back.\n\n_${bizName}_`
+        : `Hello! 👋 Thank you for your order!\n\n✅ We have received your order and will confirm availability shortly.\n\nWe'll get back to you as soon as possible.\n\n_${bizName}_`;
     }
 
     //  Standard auto-reply fallback
