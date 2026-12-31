@@ -1055,111 +1055,136 @@ export const disconnectWhatsApp = async (userId) => {
   );
 };
 
+// NEW: shared invoice details for every message
+export const buildInvoiceDetails = (
+  invoice,
+  { payment = true, delivery = true, notes = true } = {},
+) => {
+  const day = (d) => dayjs(d).format("D MMM YYYY");
+  const d = invoice.delivery;
+
+  const items = (invoice.items || [])
+    .map(
+      (item) =>
+        `  • ${item.name} x${item.quantity} — ${fmtN(item.total || item.quantity * item.unitPrice)}` +
+        (item.description ? `\n    _${item.description}_` : ""),
+    )
+    .join("\n");
+
+  let text =
+    `📅 *Date:* ${day(invoice.invoiceDate || invoice.createdAt)}\n` +
+    (invoice.dueDate ? `⏰ *Due Date:* ${day(invoice.dueDate)}\n` : "") +
+    (items ? `\n*Items:*\n${items}\n` : "") +
+    `\n🧾 *Subtotal:* ${fmtN(invoice.subtotal)}\n` +
+    (invoice.discountPercent > 0
+      ? `🏷️ *Discount (${invoice.discountPercent}%):* -${fmtN(invoice.discountAmount)}\n`
+      : "") +
+    `💰 *Total:* ${fmtN(invoice.totalAmount)}\n`;
+
+  if (payment) {
+    text +=
+      (invoice.amountPaid > 0 ? `✅ *Paid:* ${fmtN(invoice.amountPaid)}\n` : "") +
+      (invoice.balance > 0
+        ? `⚠️ *Balance Due:* ${fmtN(invoice.balance)}\n`
+        : `✅ *Fully Paid*\n`);
+  }
+
+    if (payment && invoice.amountPaid > 0) {
+    if (invoice.paymentMethod) {
+      const method = invoice.paymentMethod
+        .replace(/_/g, " ")
+        .replace(/\b\w/g, (l) => l.toUpperCase());
+      text += `💳 *Payment Method:* ${method}\n`;
+    }
+    if (invoice.paymentDate)
+      text += `🗓️ *Payment Date:* ${day(invoice.paymentDate)}\n`;
+  }
+
+  if (notes && invoice.notes) text += `\n📋 *Notes:* ${invoice.notes}\n`;
+
+  if (delivery && d?.enabled) {
+    const status =
+      { shipped: "Shipped", delivered: "Delivered" }[d.status] ||
+      "Order created & being prepared";
+
+    let feeLine = "";
+    if (d.feeType === "fixed" && d.fee > 0)
+      feeLine = `💰 *Delivery Fee:* ${fmtN(d.fee)}\n`;
+    else if (d.feeType === "free") feeLine = `🎉 *Delivery:* FREE\n`;
+    else if (d.feeType === "pay_on_delivery")
+      feeLine =
+        d.fee > 0
+          ? `🚗 *Delivery Fee:* ${fmtN(d.fee)} — pay the rider directly\n`
+          : `🚗 *Delivery Fee:* Pay rider on delivery\n`;
+
+    text +=
+      `\n🚚 *Delivery:* ${status}\n` +
+      feeLine +      
+      (d.method === "park" && d.parkName ? `🚌 *Park pickup:* ${d.parkName}\n` : "") +
+      (d.address ? `📍 *Address:* ${d.address}\n` : "") +
+      (d.estimatedDate ? `📅 *Est. Delivery:* ${day(d.estimatedDate)}\n` : "") +
+      (d.notes ? `📝 *Delivery Notes:* ${d.notes}\n` : "");
+  }
+
+  return text;
+};
+
 export const sendWhatsAppMessage = async ({
   userId,
   invoice,
   type = "invoice",
   businessName = "Trackeet",
+  refundAmount, // NEW
 }) => {
   const settings = await WhatsAppSettings.findOne({ user: userId });
   if (!settings?.connected) throw new Error("WhatsApp not connected");
 
   const sock = await getReadySocket(userId);
-
-  const fmt = (n) => "\u20a6" + (n || 0).toLocaleString("en-NG");
   const customer = invoice.customer;
-  const waPhone = getWaId(customer.phone);
   const invNo = noLink(invoice.invoiceNumber);
+  const hello = `Hello ${customer.name} 👋\n\n`;
+  const sign = `_${businessName} · gettrackeet.com_`;
 
   let msg = "";
 
   if (type === "invoice") {
-    const itemsList = (invoice.items || [])
-      .map(
-        (item) =>
-          `  • ${item.name} x${item.quantity} — ${fmt(item.total || item.quantity * item.unitPrice)}` +
-          (item.description ? `\n    _${item.description}_` : ""),
-      )
-      .join("\n");
-
     msg =
-      `Hello ${customer.name} 👋\n\n` +
+      hello +
       `Here is your invoice from *${businessName}*:\n\n` +
       `📄 *Invoice:* ${invNo}\n` +
-      `📅 *Date:* ${dayjs(invoice.invoiceDate).format("D MMM YYYY")}\n` +
-      (invoice.dueDate
-        ? `⏰ *Due Date:* ${dayjs(invoice.dueDate).format("D MMM YYYY")}\n`
-        : "") +
-      `\n*Items:*\n${itemsList}\n\n` +
-      `🧾 *Subtotal:* ${fmt(invoice.subtotal)}\n` +
-      (invoice.discountPercent > 0
-        ? `🏷️ *Discount (${invoice.discountPercent}%):* -${fmt(invoice.discountAmount)}\n`
-        : "") +
-      `💰 *Total:* ${fmt(invoice.totalAmount)}\n` +
-      (invoice.amountPaid > 0
-        ? `✅ *Paid:* ${fmt(invoice.amountPaid)}\n`
-        : "") +
-      (invoice.balance > 0
-        ? `⚠️ *Balance Due:* ${fmt(invoice.balance)}\n`
-        : `✅ *Status:* Fully Paid\n`) +
-      (invoice.notes ? `\n📋 *Notes:* ${invoice.notes}\n` : "") +
-      (invoice.delivery?.enabled
-        ? `\n🚚 *Delivery:* Order created & being prepared\n` +
-          (invoice.delivery.feeType === "fixed" && invoice.delivery.fee > 0
-            ? `💰 *Delivery Fee:* ${fmt(invoice.delivery.fee)}\n`
-            : invoice.delivery.feeType === "free"
-              ? `🎉 *Delivery:* FREE\n`
-              : invoice.delivery.feeType === "pay_on_delivery"
-                ? invoice.delivery.fee > 0
-                  ? `🚗 *Delivery Fee:* ${fmt(invoice.delivery.fee)} — pay the rider directly\n`
-                  : `🚗 *Delivery Fee:* Pay rider on delivery\n`
-                : "") +
-          (invoice.delivery.address
-            ? `📍 *Address:* ${invoice.delivery.address}\n`
-            : "") +
-          (invoice.delivery.estimatedDate
-            ? `📅 *Est. Delivery:* ${dayjs(invoice.delivery.estimatedDate).format("D MMM YYYY")}\n`
-            : "") +
-          (invoice.delivery.notes
-            ? `📝 *Notes:* ${invoice.delivery.notes}\n`
-            : "")
-        : "") +
+      buildInvoiceDetails(invoice) +
       `\nThank you for your business! 🙏\n_Powered by ${businessName} · gettrackeet.com_`;
   } else if (type === "reminder") {
     msg =
-      `Hello ${customer.name} 👋\n\n` +
-      `⏰ This is a friendly reminder that invoice *${invNo}* for *${fmt(invoice.totalAmount)}* is due soon.\n\n` +
-      `📅 *Due Date:* ${invoice.dueDate ? dayjs(invoice.dueDate).format("D MMM YYYY") : "—"}\n` +
-      `💰 *Balance Due:* ${fmt(invoice.balance || invoice.totalAmount)}\n\n` +
-      `Please arrange payment at your earliest convenience.\n\n` +
-      `_${businessName} · gettrackeet.com_`;
+      hello +
+      `⏰ This is a friendly reminder that invoice *${invNo}* from *${businessName}* is due soon.\n\n` +
+      buildInvoiceDetails(invoice) +
+      `\nPlease arrange payment at your earliest convenience.\n\n${sign}`;
   } else if (type === "overdue") {
     msg =
-      `Hello ${customer.name} 👋\n\n` +
-      `⚠️ Your invoice *${invNo}* is *OVERDUE*.\n\n` +
-      `💰 *Amount Due:* ${fmt(invoice.balance || invoice.totalAmount)}\n` +
-      `📅 *Was Due:* ${invoice.dueDate ? dayjs(invoice.dueDate).format("D MMM YYYY") : "—"}\n\n` +
-      `Please make payment as soon as possible to avoid any issues.\n\n` +
-      `_${businessName} · gettrackeet.com_`;
+      hello +
+      `⚠️ Your invoice *${invNo}* from *${businessName}* is *OVERDUE*.\n\n` +
+      buildInvoiceDetails(invoice) +
+      `\nPlease make payment as soon as possible to avoid any issues.\n\n${sign}`;
   } else if (type === "receipt") {
     msg =
-      `Hello ${customer.name} 👋\n\nPayment received! ✅\n\n` +
-      `Invoice *${invNo}* has been marked as *PAID*.\n\n` +
-      `💰 *Amount Paid:* ${fmt(invoice.amountPaid || invoice.totalAmount)}\n\n` +
-      `Thank you for your business! 🙏\n\n_${businessName} · gettrackeet.com_`;
+      hello +
+      `Payment received! ✅\n\n` +
+      `Invoice *${invNo}* has been marked as *${invoice.balance > 0 ? "PARTLY PAID" : "PAID"}*.\n\n` +
+      buildInvoiceDetails(invoice) +
+      `\nThank you for your business! 🙏\n\n${sign}`;
   } else if (type === "refund") {
     msg =
-      `Hello ${customer.name} 👋\n\n` +
-      `↩️ *Refund Notification*\n\n` +
-      `Invoice *${invNo}* has been *REFUNDED*.\n\n` +
-      `💰 *Refund Amount:* ${fmt(invoice.totalAmount)}\n` +
-      `📅 *Date:* ${dayjs().format("D MMM YYYY")}\n` +
+      hello +
+      `↩️ Invoice *${invNo}* has been *REFUNDED*.\n\n` +
+      buildInvoiceDetails(invoice, { payment: false, delivery: false, notes: false }) +
+      `\n💸 *Refund Amount:* ${fmtN(refundAmount ?? invoice.totalAmount)}\n` +
+      `📅 *Refund Date:* ${dayjs().format("D MMM YYYY")}\n` +
       (invoice.refundReason ? `📋 *Reason:* ${invoice.refundReason}\n` : "") +
-      `\nYour refund will be processed shortly. Please contact us if you have any questions.\n\n` +
-      `_${businessName} · gettrackeet.com_`;
+      `\nYour refund will be processed shortly. Please contact us if you have any questions.\n\n${sign}`;
   }
 
-  await sock.sendMessage(waPhone, { text: msg });
+  await sock.sendMessage(getWaId(customer.phone), { text: msg });
 
   await WhatsAppLog.create({
     user: userId,

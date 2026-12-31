@@ -4,7 +4,7 @@ import Payment from "../models/Payment.js";
 import { asyncHandler, AppError } from "../utils/appError.js";
 import { generateInvoiceNumber } from "../utils/generateInvoiceNumber.js";
 import { createNotification } from "../utils/createNotification.js";
-import { sendWhatsAppMessage } from "../services/whatsappService.js";
+import { sendWhatsAppMessage, buildInvoiceDetails } from "../services/whatsappService.js";
 import { generateInvoicePDF } from "../services/pdfService.js";
 import WhatsAppSettings from "../models/WhatsAppSettings.js";
 import User from "../models/User.js";
@@ -114,7 +114,7 @@ export const updateDelivery = asyncHandler(async (req, res) => {
           `Hello ${invoice.customer.name} 👋\n\n` +
           `📦 Your order has been *SHIPPED!*\n\n` +
           `🧾 *Invoice:* ${invoice.invoiceNumber.replace(/-/g, "\u2011")}\n` +
-          `💰 *Amount:* ${fmt(invoice.totalAmount)}\n` +
+          buildInvoiceDetails(invoice, { delivery: false, notes: false }) +
           (invoice.delivery.estimatedDate
             ? `📅 *Est. Delivery:* ${dayjs(invoice.delivery.estimatedDate).format("D MMM YYYY")}\n`
             : "") +
@@ -139,7 +139,7 @@ export const updateDelivery = asyncHandler(async (req, res) => {
           `Hello ${invoice.customer.name} 👋\n\n` +
           `✅ Your order has been *DELIVERED!*\n\n` +
           `🧾 *Invoice:* ${invoice.invoiceNumber.replace(/-/g, "\u2011")}\n` +
-          `💰 *Amount:* ${fmt(invoice.totalAmount)}\n` +
+          buildInvoiceDetails(invoice, { delivery: false, notes: false }) +
           (deliveredNote ? `📝 *Note:* ${deliveredNote}\n` : "") +
           `\nThank you for your business! 🙏\n\n_${bizName}_`;
       }
@@ -418,57 +418,12 @@ const sendInvoiceToCustomer = async (userId, invoice, bizName) => {
 
   if (photos.length === 1) {
     // 1 photo: the photo with the full invoice as its caption
-    const fmtN = (n) => "₦" + (n || 0).toLocaleString("en-NG");
     const invNo = String(invoice.invoiceNumber || "").replace(/-/g, "\u2011"); // no phone link
-    const itemsList = (invoice.items || [])
-      .map(
-        (item) =>
-          `  • ${item.name} x${item.quantity} — ${fmtN(item.total || item.quantity * item.unitPrice)}` +
-          (item.description ? `\n    _${item.description}_` : ""),
-      )
-      .join("\n");
-
     const caption =
       `Hello ${invoice.customer.name} 👋\n\n` +
       `Here is your invoice from *${bizName}*:\n\n` +
       `📄 *Invoice:* ${invNo}\n` +
-      `📅 *Date:* ${dayjs(invoice.invoiceDate).format("D MMM YYYY")}\n` +
-      (invoice.dueDate
-        ? `⏰ *Due Date:* ${dayjs(invoice.dueDate).format("D MMM YYYY")}\n`
-        : "") +
-      `\n*Items:*\n${itemsList}\n\n` +
-      `🧾 *Subtotal:* ${fmtN(invoice.subtotal)}\n` +
-      (invoice.discountPercent > 0
-        ? `🏷️ *Discount (${invoice.discountPercent}%):* -${fmtN(invoice.discountAmount)}\n`
-        : "") +
-      `💰 *Total:* ${fmtN(invoice.totalAmount)}\n` +
-      (invoice.amountPaid > 0 ? `✅ *Paid:* ${fmtN(invoice.amountPaid)}\n` : "") +
-      (invoice.balance > 0
-        ? `⚠️ *Balance Due:* ${fmtN(invoice.balance)}\n`
-        : `✅ *Fully Paid*\n`) +
-      (invoice.notes ? `\n📋 *Notes:* ${invoice.notes}\n` : "") +
-      (invoice.delivery?.enabled
-        ? `\n🚚 *Delivery:* Order created & being prepared\n` +
-          (invoice.delivery.feeType === "fixed" && invoice.delivery.fee > 0
-            ? `💰 *Delivery Fee:* ${fmtN(invoice.delivery.fee)}\n`
-            : invoice.delivery.feeType === "free"
-              ? `🎉 *Delivery Fee:* FREE\n`
-              : invoice.delivery.feeType === "pay_on_delivery"
-                ? invoice.delivery.fee > 0
-                  ? `🚗 *Delivery Fee:* ${fmtN(invoice.delivery.fee)} — pay the rider directly\n`
-                  : `🚗 *Delivery Fee:* Pay rider on delivery\n`
-                : "") +
-          (invoice.delivery.method === "park" && invoice.delivery.parkName
-            ? `🚌 *Park pickup:* ${invoice.delivery.parkName}\n`
-            : "") +
-          (invoice.delivery.address
-            ? `📍 *Address:* ${invoice.delivery.address}\n`
-            : "") +
-          (invoice.delivery.estimatedDate
-            ? `📅 *Est. Delivery:* ${dayjs(invoice.delivery.estimatedDate).format("D MMM YYYY")}\n`
-            : "") +
-          (invoice.delivery.notes ? `📝 *Notes:* ${invoice.delivery.notes}\n` : "")
-        : "") +
+      buildInvoiceDetails(invoice) +
       `\nThank you for your business! 🙏\n_${bizName} · gettrackeet.com_`;
 
     await sendWhatsAppImage(userId, phone, photos[0], caption);
@@ -630,6 +585,7 @@ export const updateInvoice = asyncHandler(async (req, res) => {
           invoice: updated,
           type: "refund",
           businessName: owner?.businessName || "Trackeet",
+          refundAmount: invoice.amountPaid || 0, // ADD
         });
       }
     } catch (err) {
