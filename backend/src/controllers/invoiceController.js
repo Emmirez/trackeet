@@ -408,6 +408,86 @@ const runIssueEffects = async (req, invoice, cust) => {
   }).catch(() => {});
 };
 
+// NEW: shared by sendWhatsApp and markPaid
+const sendInvoiceToCustomer = async (userId, invoice, bizName) => {
+  const phone = invoice.customer.phone;
+  const photos = (invoice.productPhotos || []).filter(Boolean);
+  const { sendWhatsAppImage, sendInvoicePhotos } = await import(
+    "../services/whatsappService.js"
+  );
+
+  if (photos.length === 1) {
+    // 1 photo: the photo with the full invoice as its caption
+    const fmtN = (n) => "₦" + (n || 0).toLocaleString("en-NG");
+    const invNo = String(invoice.invoiceNumber || "").replace(/-/g, "\u2011"); // no phone link
+    const itemsList = (invoice.items || [])
+      .map(
+        (item) =>
+          `  • ${item.name} x${item.quantity} — ${fmtN(item.total || item.quantity * item.unitPrice)}` +
+          (item.description ? `\n    _${item.description}_` : ""),
+      )
+      .join("\n");
+
+    const caption =
+      `Hello ${invoice.customer.name} 👋\n\n` +
+      `Here is your invoice from *${bizName}*:\n\n` +
+      `📄 *Invoice:* ${invNo}\n` +
+      `📅 *Date:* ${dayjs(invoice.invoiceDate).format("D MMM YYYY")}\n` +
+      (invoice.dueDate
+        ? `⏰ *Due Date:* ${dayjs(invoice.dueDate).format("D MMM YYYY")}\n`
+        : "") +
+      `\n*Items:*\n${itemsList}\n\n` +
+      `🧾 *Subtotal:* ${fmtN(invoice.subtotal)}\n` +
+      (invoice.discountPercent > 0
+        ? `🏷️ *Discount (${invoice.discountPercent}%):* -${fmtN(invoice.discountAmount)}\n`
+        : "") +
+      `💰 *Total:* ${fmtN(invoice.totalAmount)}\n` +
+      (invoice.amountPaid > 0 ? `✅ *Paid:* ${fmtN(invoice.amountPaid)}\n` : "") +
+      (invoice.balance > 0
+        ? `⚠️ *Balance Due:* ${fmtN(invoice.balance)}\n`
+        : `✅ *Fully Paid*\n`) +
+      (invoice.notes ? `\n📋 *Notes:* ${invoice.notes}\n` : "") +
+      (invoice.delivery?.enabled
+        ? `\n🚚 *Delivery:* Order created & being prepared\n` +
+          (invoice.delivery.feeType === "fixed" && invoice.delivery.fee > 0
+            ? `💰 *Delivery Fee:* ${fmtN(invoice.delivery.fee)}\n`
+            : invoice.delivery.feeType === "free"
+              ? `🎉 *Delivery Fee:* FREE\n`
+              : invoice.delivery.feeType === "pay_on_delivery"
+                ? invoice.delivery.fee > 0
+                  ? `🚗 *Delivery Fee:* ${fmtN(invoice.delivery.fee)} — pay the rider directly\n`
+                  : `🚗 *Delivery Fee:* Pay rider on delivery\n`
+                : "") +
+          (invoice.delivery.method === "park" && invoice.delivery.parkName
+            ? `🚌 *Park pickup:* ${invoice.delivery.parkName}\n`
+            : "") +
+          (invoice.delivery.address
+            ? `📍 *Address:* ${invoice.delivery.address}\n`
+            : "") +
+          (invoice.delivery.estimatedDate
+            ? `📅 *Est. Delivery:* ${dayjs(invoice.delivery.estimatedDate).format("D MMM YYYY")}\n`
+            : "") +
+          (invoice.delivery.notes ? `📝 *Notes:* ${invoice.delivery.notes}\n` : "")
+        : "") +
+      `\nThank you for your business! 🙏\n_${bizName} · gettrackeet.com_`;
+
+    await sendWhatsAppImage(userId, phone, photos[0], caption);
+  } else {
+    await sendWhatsAppMessage({
+      userId,
+      invoice,
+      type: "invoice",
+      businessName: bizName,
+    });
+
+    if (photos.length > 1) {
+      await sendInvoicePhotos(userId, phone, invoice).catch((err) =>
+        console.error("Invoice photos failed:", err.message),
+      );
+    }
+  }
+};
+
 export const createInvoice = asyncHandler(async (req, res) => {
   const {
     customer, items, dueDate, discountPercent, notes, status,
@@ -746,12 +826,11 @@ export const markPaid = asyncHandler(async (req, res) => {
         "customer",
         "name phone email",
       );
-      await sendWhatsAppMessage({
-        userId: req.user._id.toString(),
-        invoice: populatedInvoice,
-        type: "receipt",
-        businessName: owner?.businessName || "Trackeet",
-      });
+      await sendInvoiceToCustomer( // CHANGED
+        req.user._id.toString(),
+        populatedInvoice,
+        owner?.businessName || "Trackeet",
+      );
       console.log(`✅ Auto WhatsApp receipt sent: ${invoice.invoiceNumber}`);
     }
   } catch (err) {
@@ -775,87 +854,7 @@ export const sendWhatsApp = asyncHandler(async (req, res) => {
 
   const owner = await User.findById(req.user._id).select("businessName");
   const bizName = owner?.businessName || "Trackeet";
-  const phone = invoice.customer.phone;
-
-  const photos = (invoice.productPhotos || []).filter(Boolean);
-  const { sendWhatsAppImage, sendInvoicePhotos } = await import(
-    "../services/whatsappService.js"
-  );
-
-  if (photos.length === 1) {
-    // 1 photo — one bubble: the photo with the full invoice as its caption
-    const fmtN = (n) => "₦" + (n || 0).toLocaleString("en-NG");
-    const invNo = String(invoice.invoiceNumber || "").replace(/-/g, "\u2011"); // no phone link
-    const itemsList = (invoice.items || [])
-      .map(
-        (item) =>
-          `  • ${item.name} x${item.quantity} — ${fmtN(item.total || item.quantity * item.unitPrice)}` +
-          (item.description ? `\n    _${item.description}_` : ""),
-      )
-      .join("\n");
-
-    const caption =
-      `Hello ${invoice.customer.name} 👋\n\n` +
-      `Here is your invoice from *${bizName}*:\n\n` +
-      `📄 *Invoice:* ${invNo}\n` +
-      `📅 *Date:* ${dayjs(invoice.invoiceDate).format("D MMM YYYY")}\n` +
-      (invoice.dueDate
-        ? `⏰ *Due Date:* ${dayjs(invoice.dueDate).format("D MMM YYYY")}\n`
-        : "") +
-      `\n*Items:*\n${itemsList}\n\n` +
-      `🧾 *Subtotal:* ${fmtN(invoice.subtotal)}\n` +
-      (invoice.discountPercent > 0
-        ? `🏷️ *Discount (${invoice.discountPercent}%):* -${fmtN(invoice.discountAmount)}\n`
-        : "") +
-      `💰 *Total:* ${fmtN(invoice.totalAmount)}\n` +
-      (invoice.amountPaid > 0 ? `✅ *Paid:* ${fmtN(invoice.amountPaid)}\n` : "") +
-      (invoice.balance > 0
-        ? `⚠️ *Balance Due:* ${fmtN(invoice.balance)}\n`
-        : `✅ *Fully Paid*\n`) +
-      (invoice.notes ? `\n📋 *Notes:* ${invoice.notes}\n` : "") +
-      (invoice.delivery?.enabled
-        ? `\n🚚 *Delivery:* Order created & being prepared\n` +
-          (invoice.delivery.feeType === "fixed" && invoice.delivery.fee > 0
-            ? `💰 *Delivery Fee:* ${fmtN(invoice.delivery.fee)}\n`
-            : invoice.delivery.feeType === "free"
-              ? `🎉 *Delivery Fee:* FREE\n`
-              : invoice.delivery.feeType === "pay_on_delivery"
-                ? invoice.delivery.fee > 0
-                  ? `🚗 *Delivery Fee:* ${fmtN(invoice.delivery.fee)} — pay the rider directly\n`
-                  : `🚗 *Delivery Fee:* Pay rider on delivery\n`
-                : "") +
-          (invoice.delivery.method === "park" && invoice.delivery.parkName
-            ? `🚌 *Park pickup:* ${invoice.delivery.parkName}\n`
-            : "") +
-          (invoice.delivery.address
-            ? `📍 *Address:* ${invoice.delivery.address}\n`
-            : "") +
-          (invoice.delivery.estimatedDate
-            ? `📅 *Est. Delivery:* ${dayjs(invoice.delivery.estimatedDate).format("D MMM YYYY")}\n`
-            : "") +
-          (invoice.delivery.notes ? `📝 *Notes:* ${invoice.delivery.notes}\n` : "")
-        : "") +
-      `\nThank you for your business! 🙏\n_${bizName} · gettrackeet.com_`;
-
-    // sendWhatsAppImage falls back to text + photo link by itself if the image fails
-    await sendWhatsAppImage(req.user._id.toString(), phone, photos[0], caption);
-  } else {
-    // No photos or several: invoice text first...
-    await sendWhatsAppMessage({
-      userId: req.user._id,
-      invoice,
-      type: "invoice",
-      businessName: bizName,
-    });
-
-    // ...then the photos with helpful captions (max 4). A failed photo never resends the text.
-    if (photos.length > 1) {
-      await sendInvoicePhotos(req.user._id.toString(), phone, invoice).catch((err) =>
-        console.error("Invoice photos failed:", err.message),
-      );
-    }
-  } 
-
+  await sendInvoiceToCustomer(req.user._id.toString(), invoice, bizName); // CHANGED 
   invoice.whatsappSent = true;
   invoice.whatsappSentAt = new Date();
   await invoice.save();
