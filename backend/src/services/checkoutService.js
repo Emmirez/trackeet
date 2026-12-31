@@ -211,15 +211,43 @@ const sendWhatsApp = async (userId, phone, message) => {
   }
 };
 
-const itemsText = (order) =>
+const itemsText = (order, productBase = "") =>
   order.items
     .map((i) => {
       const opts = i.attributes && Object.keys(i.attributes).length
         ? ` (${Object.entries(i.attributes).map(([k, v]) => `${k}: ${v}`).join(", ")})`
         : "";
-      return `• ${i.name}${opts} x${i.quantity} — ${fmtN(i.total)}`;
+      const link = productBase && i.product ? `\n  🔗 ${productBase}/product/${i.product}` : "";
+      return `• ${i.name}${opts} x${i.quantity} — ${fmtN(i.total)}${link}`;
     })
     .join("\n");
+
+// Receipt with photos: one item = photo + receipt, several = receipt then photos
+const sendReceipt = async (order, message, productBase) => {
+  try {
+    const { sendRawWhatsAppMessage, sendWhatsAppImage } = await import("./whatsappService.js");
+    const withPhoto = order.items.filter((i) => i.image);
+
+    if (order.items.length === 1 && withPhoto.length) {
+      await sendWhatsAppImage(order.user, order.customerPhone, withPhoto[0].image, message);
+      return;
+    }
+
+    await sendRawWhatsAppMessage(order.user, order.customerPhone, message);
+    for (const item of withPhoto.slice(0, 4)) {
+      const link = productBase && item.product ? `\n🔗 ${productBase}/product/${item.product}` : "";
+      await sendWhatsAppImage(
+        order.user,
+        order.customerPhone,
+        item.image,
+        itemsText({ items: [item] }) + link,
+      );
+      await new Promise((r) => setTimeout(r, 600));
+    }
+  } catch (e) {
+    console.log("Checkout receipt skipped:", e.message);
+  }
+};
 
 export const STATUS_MESSAGES = {
   processing: (o, biz) => `🔄 Your order *${o.orderNumber}* from ${biz} is being prepared.`,
@@ -356,7 +384,7 @@ export const markOrderPaid = async (reference) => {
   }
 
   // Notify owner: dashboard + WhatsApp (to their own linked number)
-  const owner = await User.findById(order.user).select("businessName firstName");
+  const owner = await User.findById(order.user).select("businessName firstName storeName");
   const biz = owner?.businessName || owner?.firstName || "your store";
   try {
     await createNotification({
@@ -394,15 +422,29 @@ export const markOrderPaid = async (reference) => {
 
   const trackLink = await orderTrackUrl(order);
   // Receipt to customer
-  await sendWhatsApp(
-    order.user,
-    order.customerPhone,
-    `✅ *Payment received — thank you!*\n\nOrder: *${noLink(order.orderNumber)}*\n${itemsText(order)}\n` +
+  const domain = await activeDomainFor(order.user);
+  const site = (process.env.FRONTEND_URL || "https://gettrackeet.com").split(",")[0].trim().replace(/\/$/, "");
+  const productBase = domain
+    ? `https://${domain}`
+    : owner?.storeName
+      ? `${site}/store/${owner.storeName}`
+      : "";
+  const subtotal = order.items.reduce((s, i) => s + i.total, 0);
+
+  await sendReceipt(
+    order,
+    `✅ *Payment received — thank you!*\n\n` +
+      `Order: *${noLink(order.orderNumber)}*\n` +
+      `Date: ${new Date(order.paymentDate).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Lagos" })}\n\n` +
+      `${itemsText(order, productBase)}\n\n` +
+      `Subtotal: ${fmtN(subtotal)}\n` +
       (order.discount ? `Discount: -${fmtN(order.discount)}\n` : "") +
-      `Delivery: ${fmtN(order.deliveryFee)}\nPayment fee: ${fmtN(order.processingFee)}\n` +
+      `Delivery: ${fmtN(order.deliveryFee)}\n` +
+      (order.processingFee ? `Fees: ${fmtN(order.processingFee)}\n` : "") +
       `*Total paid: ${fmtN(order.grandTotal)}*\n\n${deliveryLine}\n\n` +
-        (trackLink ? `📍 Track your order: ${trackLink}\n\n` : "") +
-        `We'll keep you updated here. _${biz}_`,
+      (trackLink ? `📍 Track your order: ${trackLink}\n\n` : "") +
+      `We'll keep you updated here. _${biz}_`,
+    productBase,
   );
 
   return order;
