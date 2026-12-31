@@ -6,6 +6,7 @@ import RoundedSelect from "../../../components/RoundedSelect.jsx";
 import { NIGERIA_STATES } from "../../../utils/nigeriaStates.js";
 import { fmtN, checkoutTotal, deliveryQuote } from "../../../utils/checkoutFees.js";
 import { optimizeImg } from "../../../utils/image.js";
+import { useQuery } from "@tanstack/react-query";
 
 const SAVED_KEY = "trackeet_checkout_customer";
 
@@ -24,7 +25,17 @@ const inputCls =
 const MODAL_MAX_H =
   typeof CSS !== "undefined" && CSS.supports?.("height", "100dvh") ? "90dvh" : "85vh";
 
-export default function CheckoutModal({ storeName, store, options, session, onClose }) {
+export default function CheckoutModal({ storeName, store, options: initialOptions, session, onClose }) {
+  // Get the store's latest checkout settings without a page refresh
+  const { data: latest } = useQuery({
+    queryKey: ["checkout-options-live", storeName],
+    queryFn: () => checkoutAPI.getOptions(storeName).then((r) => r.data),
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
+    refetchInterval: 15000,
+  });
+  const options = latest?.options || initialOptions;
   const saved = loadSaved();
   const { items, couponCode = null, couponDiscount = 0, fromCart = false } = session;
 
