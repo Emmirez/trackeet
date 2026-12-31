@@ -4,7 +4,7 @@ import toast from "react-hot-toast";
 import { checkoutAPI } from "../../../services/api.js";
 import RoundedSelect from "../../../components/RoundedSelect.jsx";
 import { NIGERIA_STATES } from "../../../utils/nigeriaStates.js";
-import { fmtN, passPaystackFee, deliveryQuote } from "../../../utils/checkoutFees.js";
+import { fmtN, checkoutTotal, deliveryQuote } from "../../../utils/checkoutFees.js";
 import { optimizeImg } from "../../../utils/image.js";
 
 const SAVED_KEY = "trackeet_checkout_customer";
@@ -69,7 +69,13 @@ export default function CheckoutModal({ storeName, store, options, session, onCl
   const riderCash = canPayRider && payRider;
 
   const amountDue = subtotal - discount + (riderCash ? 0 : quote.fee || 0);
-  const { total, fee: processingFee } = passPaystackFee(amountDue);
+  const { total, fee: processingFee } = checkoutTotal(amountDue, options);
+  const feeLabel =
+    options.commissionPayer !== "customer"
+      ? "Payment processing"
+      : options.feePayer === "owner"
+        ? "Service fee"
+        : "Processing & service fee";
 
   const chooseMethod = (m) => {
     setMethod(m);
@@ -344,10 +350,12 @@ export default function CheckoutModal({ storeName, store, options, session, onCl
               <span>{quote.label || (method === "park" ? "Park pickup" : "Delivery")}</span>
               <span>{quote.error ? "—" : riderCash ? "Pay rider" : fmtN(quote.fee)}</span>
             </div>
-            <div className="flex justify-between text-gray-600">
-              <span>Payment processing</span>
-              <span>{fmtN(processingFee)}</span>
-            </div>
+            {processingFee > 0 && (
+              <div className="flex justify-between text-gray-600">
+                <span>{feeLabel}</span>
+                <span>{fmtN(processingFee)}</span>
+              </div>
+            )}
             <div className="flex justify-between pt-2 border-t border-gray-200">
               <span className="font-bold text-gray-800">Total</span>
               <span className="text-xl font-black text-gray-800">{fmtN(total)}</span>

@@ -14,6 +14,20 @@ export const passPaystackFee = (amount) => {
   return { total, fee: total - amount };
 };
 
+// What the customer pays. amountDue = goods + delivery paid online
+export const checkoutTotal = (amountDue, opts = {}) => {
+  if (!amountDue || amountDue <= 0) return { total: 0, fee: 0 };
+
+  const commission =
+    opts.commissionPayer === "customer"
+      ? Math.round(amountDue * (opts.commissionRate || 0))
+      : 0;
+  const base = amountDue + commission;
+  const total = opts.feePayer === "owner" ? base : passPaystackFee(base).total;
+
+  return { total, fee: total - amountDue };
+};
+
 // method: "pickup" | "delivery" (home delivery) | "park" (park pickup / waybill, other states only)
 // Returns { fee, label } or { error }
 export const deliveryQuote = (opts, delivery = {}, subtotal = 0) => {

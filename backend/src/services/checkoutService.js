@@ -10,7 +10,7 @@ import { checkLowStock } from "./stockAlertService.js";
 import { optionStock } from "../utils/variantStock.js";
 
 export const PLATFORM_FEE_RATE = 0.01; // Free plan: 1% per sale
-export const PAID_PLAN_FEE_RATE = 0.005; // Starter, Business, Enterprise: 0.5%
+export const PAID_PLAN_FEE_RATE = 0.002; // Starter, Business, Enterprise: 0.2%
 export const platformFeeRate = (plan) =>
   !plan || plan === "free" ? PLATFORM_FEE_RATE : PAID_PLAN_FEE_RATE;
 
@@ -55,6 +55,24 @@ export const passPaystackFee = (amount) => {
   if (total >= 2500) total = gross(100);
   if (total - amount > cap) total = amount + cap;
   return { total, fee: total - amount };
+};
+
+// Who pays what. amountDue = goods + delivery paid online
+export const splitPayment = (amountDue, platformFee, settings) => {
+  const customerPaysCommission = settings.commissionPayer === "customer";
+  const base = amountDue + (customerPaysCommission ? platformFee : 0);
+  let vendorAmount = amountDue - (customerPaysCommission ? 0 : platformFee);
+  let grandTotal = base;
+
+  if (settings.feePayer === "owner") {
+    const paystackFee = Math.min(2000, Math.ceil(base * 0.015 + (base >= 2500 ? 100 : 0)));
+    vendorAmount -= paystackFee;
+  } else {
+    grandTotal = passPaystackFee(base).total;
+  }
+
+  // processingFee = everything added on top for the customer
+  return { grandTotal, processingFee: grandTotal - amountDue, vendorAmount };
 };
 
 //  Delivery fee for a checkout

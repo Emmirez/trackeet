@@ -35,6 +35,24 @@ const FeeInput = ({ label, value, onChange, hint }) => (
   </div>
 );
 
+const RadioGroup = ({ title, value, onChange, options }) => (
+  <div className="space-y-2">
+    <p className="text-sm font-semibold text-dark dark:text-white">{title}</p>
+    {options.map((o) => (
+      <label key={o.value} className="flex items-center gap-3 cursor-pointer">
+        <input
+          type="radio"
+          name={title}
+          checked={value === o.value}
+          onChange={() => onChange(o.value)}
+          className="w-4 h-4 accent-primary"
+        />
+        <span className="text-sm text-dark dark:text-white">{o.label}</span>
+      </label>
+    ))}
+  </div>
+);
+
 export default function CheckoutSettingsPanel() {
   const qc = useQueryClient();
   const [form, setForm] = useState(null);
@@ -74,6 +92,8 @@ export default function CheckoutSettingsPanel() {
         parkPickupFee: s.parkPickupFee ?? "",
         payRiderEnabled: !!s.payRiderEnabled,
         remindUnpaid: s.remindUnpaid !== false,
+        feePayer: s.feePayer || "customer",
+        commissionPayer: s.commissionPayer || "owner",
       });
     }
   }, [data, form]);
@@ -97,7 +117,7 @@ export default function CheckoutSettingsPanel() {
   const { mutate: saveSettings, isPending: saving } = useMutation({
     mutationFn: () => checkoutAPI.updateSettings(form),
     onSuccess: () => {
-      toast.success("Delivery settings saved");
+      toast.success("Settings saved");
       qc.invalidateQueries({ queryKey: ["checkout-settings"] });
     },
     onError: (e) => toast.error(e.response?.data?.message || "Couldn't save settings"),
@@ -142,9 +162,11 @@ export default function CheckoutSettingsPanel() {
           </p>
           <p className="text-dark-400 text-xs mt-0.5">
             Customers pay with Paystack (card, transfer or USSD) and the money goes straight to your bank.
-            Customers cover Paystack's fee, and a {data.feePercent ?? 1}% service fee applies to each online
-            sale. Payments reach your bank the next business day (weekends and public holidays excluded).
-            {data.feePercent === 1 && " Upgrade to any paid plan to pay only 0.5%."}    
+            {form.feePayer === "owner" ? "You cover" : "Customers cover"} Paystack's fee, and{" "}
+            {form.commissionPayer === "customer" ? "customers pay" : "you pay"} a {data.feePercent ?? 1}%
+            service fee on each online sale. Payments reach your bank the next business day (weekends and
+            public holidays excluded).
+            {data.feePercent === 1 && " Upgrade to any paid plan to pay only 0.2%."}    
           </p>
         </div>
       </div>
@@ -398,6 +420,31 @@ export default function CheckoutSettingsPanel() {
         )}
       </div>
 
+            {/* Checkout payment preferences */}
+      <div className="card space-y-4">
+        <h2 className="font-bold text-dark dark:text-white">Checkout payment preferences</h2>
+        <RadioGroup
+          title="Who pays the payment processing fee?"
+          value={form.feePayer}
+          onChange={set("feePayer")}
+          options={[
+            { value: "customer", label: "Customer pays" },
+            { value: "owner", label: "Store owner pays" },
+          ]}
+        />
+        <div className="border-t border-gray-100 dark:border-white/10 pt-4">
+          <RadioGroup
+            title="Who pays the Trackeet commission?"
+            value={form.commissionPayer}
+            onChange={set("commissionPayer")}
+            options={[
+              { value: "owner", label: "Store owner pays" },
+              { value: "customer", label: "Customer pays" },
+            ]}
+          />
+        </div>
+      </div>
+
       {/* Unpaid checkout reminder */}
       <div className="card">
         <div className="flex items-center justify-between gap-3">
@@ -413,7 +460,7 @@ export default function CheckoutSettingsPanel() {
       </div>
 
       <button onClick={() => saveSettings()} disabled={saving} className="btn btn-primary w-full">
-        {saving ? "Saving..." : "Save delivery settings"}
+        {saving ? "Saving..." : "Save settings"}
       </button>
     </div>
   );

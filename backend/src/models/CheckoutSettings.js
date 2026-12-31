@@ -34,6 +34,10 @@ const checkoutSettingsSchema = new mongoose.Schema(
     payRiderEnabled: { type: Boolean, default: false },
     remindUnpaid: { type: Boolean, default: true }, // WhatsApp nudge for unpaid checkouts
 
+        // Checkout payment preferences
+    feePayer: { type: String, enum: ["customer", "owner"], default: "customer" },
+    commissionPayer: { type: String, enum: ["customer", "owner"], default: "owner" },
+
     // Paystack payout (split payments)
     payout: {
       bankCode: { type: String, default: "" },

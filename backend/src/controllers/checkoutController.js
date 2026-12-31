@@ -11,6 +11,7 @@ import { storeClosedInfo } from "../utils/storeStatus.js";
 import {
   platformFeeRate,
   passPaystackFee,
+  splitPayment,
   deliveryQuote,
   applyCoupon,
   listBanks,
@@ -71,6 +72,8 @@ export const updateCheckoutSettings = asyncHandler(async (req, res) => {
   if (b.parkPickupFee !== undefined) s.parkPickupFee = money(b.parkPickupFee);
   if (b.payRiderEnabled !== undefined) s.payRiderEnabled = !!b.payRiderEnabled;
   if (b.remindUnpaid !== undefined) s.remindUnpaid = !!b.remindUnpaid;
+  if (["customer", "owner"].includes(b.feePayer)) s.feePayer = b.feePayer;
+  if (["customer", "owner"].includes(b.commissionPayer)) s.commissionPayer = b.commissionPayer;
   if (b.freeDeliveryAbove !== undefined) {
     s.freeDeliveryAbove = b.freeDeliveryAbove ? money(b.freeDeliveryAbove) : null;
   }
@@ -177,6 +180,9 @@ export const getCheckoutOptions = asyncHandler(async (req, res) => {
       parkPickupEnabled: !!s.parkPickupEnabled,
       parkPickupFee: s.parkPickupFee || 0,
       payRiderEnabled: !!s.payRiderEnabled,
+      feePayer: s.feePayer || "customer",
+      commissionPayer: s.commissionPayer || "owner",
+      commissionRate: platformFeeRate((await User.findById(owner._id).select("plan"))?.plan),
     },
   });
 });
@@ -295,8 +301,7 @@ export const initializeCheckout = asyncHandler(async (req, res) => {
   const amountDue = subtotal - discount + paidDeliveryFee; // goods + delivery paid online
   if (amountDue < 100) throw new AppError("Order total is too small for online payment", 400);
   const platformFee = Math.round(amountDue * platformFeeRate(owner.plan));
-  const { total: grandTotal, fee: processingFee } = passPaystackFee(amountDue);
-  const vendorAmount = amountDue - platformFee;
+  const { grandTotal, processingFee, vendorAmount } = splitPayment(amountDue, platformFee, s);
 
   const reference = `TRKO-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
   const orderNumber = `ORD-${Date.now().toString(36).toUpperCase().slice(-6)}${crypto.randomBytes(1).toString("hex").toUpperCase()}`;
@@ -347,7 +352,7 @@ export const initializeCheckout = asyncHandler(async (req, res) => {
       reference,
       currency: "NGN",
       subaccount: s.payout.subaccountCode,
-      transaction_charge: (platformFee + processingFee) * 100, // Trackeet's share (covers Paystack fee)
+      transaction_charge: (grandTotal - vendorAmount) * 100, // everything except the owner's share
       bearer: "account",
       callback_url: storeDomain
         ? `${site}/order/${reference}`
@@ -481,7 +486,7 @@ export const resumeCheckout = asyncHandler(async (req, res) => {
       reference: newRef,
       currency: "NGN",
       subaccount: s.payout.subaccountCode,
-      transaction_charge: ((order.platformFee || 0) + (order.processingFee || 0)) * 100,
+      transaction_charge: (order.grandTotal - order.vendorAmount) * 100,
       bearer: "account",
       callback_url: storeDomain ? `${site}/order/${newRef}` : `${site}/store/${owner.storeName}/order/${newRef}`,
       metadata: { type: "store_order", orderId: String(order._id), storeName: owner.storeName },
