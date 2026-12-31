@@ -9,7 +9,6 @@ const SERVICES = ["beauty", "home_services", "printing", "freelance", "pos"];
 
 const FIRST = {
   fashion: [
-    ["How do I choose my size?", "Pick your size on the product page. Not sure? Chat with us and we'll help you choose."],
     ["Can I exchange if it doesn't fit?", "Please chat with us before ordering to confirm our exchange terms."],
   ],
   food: [
@@ -48,6 +47,12 @@ const defaultFaqs = (category, s) => {
     "How do I order?",
     "Open what you want and tap Order via WhatsApp" + (online ? ", or pay online." : "."),
   ]);
+    if (online && !["food", "pharmacy"].includes(category)) {
+    list.push([
+      "How do I buy the same product in different colors, sizes or materials?",
+      "Choose your color, size or material and add the product to your cart. Then go back to the same product, pick another color, size or material, and add it to your cart again. Repeat for as many options as you want.",
+    ]);
+  }
   list.push([
     "How can I pay?",
     online
