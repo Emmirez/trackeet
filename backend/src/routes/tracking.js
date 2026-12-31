@@ -11,7 +11,11 @@ const r = express.Router();
 // ?store=storeName limits the search to that store (invoice numbers repeat across businesses).
 r.get("/:number", async (req, res) => {
   try {
-    const number = String(req.params.number || "").trim().toUpperCase();
+    // Numbers copied from WhatsApp can contain look-alike dashes or spaces
+    const number = String(req.params.number || "")
+      .replace(/[\u2010-\u2015\u2212]/g, "-")
+      .replace(/\s/g, "")
+      .toUpperCase();
     let owner = null;
     if (req.query.store) {
       owner = await User.findOne({ storeName: String(req.query.store) }).select("_id businessName storeName");
