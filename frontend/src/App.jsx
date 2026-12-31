@@ -240,6 +240,7 @@ export default function App() {
             <Route path="invoices" element={<InvoicesPage />} />
             <Route path="orders" element={<StoreOrdersPage />} />
             <Route path="invoices/new" element={<CreateInvoicePage />} />
+            <Route path="invoices/:id/edit" element={<CreateInvoicePage />} />
             <Route path="invoices/:id" element={<InvoiceDetailPage />} />
             <Route path="payments" element={<PaymentsPage />} />
             <Route path="customers" element={<CustomersPage />} />

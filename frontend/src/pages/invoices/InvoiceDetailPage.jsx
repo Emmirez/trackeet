@@ -150,6 +150,24 @@ export default function InvoiceDetailPage() {
       toast.error(err.response?.data?.message || "Failed to record payment"),
   });
 
+  const { mutate: issueDraft, isPending: issuing } = useMutation({
+    mutationFn: () => invoiceAPI.issue(id),
+    onSuccess: async () => {
+      toast.success("Invoice issued!");
+      try {
+        await invoiceAPI.sendWhatsApp(id);
+        toast.success("Invoice sent via WhatsApp!");
+      } catch {
+        toast.error("Issued, but WhatsApp didn't send. Tap Send Receipt.");
+      }
+      qc.invalidateQueries(["invoice", id]);
+      qc.invalidateQueries(["invoices"]);
+      qc.invalidateQueries(["dashboard"]);
+    },
+    onError: (err) =>
+      toast.error(err.response?.data?.message || "Failed to issue invoice"),
+  });
+
   const { mutate: updateTx, isPending: updating } = useMutation({
     mutationFn: (d) => invoiceAPI.update(id, d),
     onSuccess: (res) => {
@@ -239,19 +257,26 @@ export default function InvoiceDetailPage() {
   return (
     <div className="space-y-4 animate-fade-in max-w-2xl mx-auto">
       {/* Header */}
-      <div className="flex items-center gap-3">
-        <button onClick={() => navigate(-1)} className="btn btn-ghost p-2">
-          <ArrowLeft size={20} />
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => navigate(-1)}
+          aria-label="Go back"
+          className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0"
+        >
+          <ArrowLeft size={18} className="text-primary" />
         </button>
-        <div>
-          <h1 className="text-xl font-bold text-dark dark:text-white">
+
+        <div className="min-w-0">
+          <h1 className="text-lg font-bold leading-tight text-dark dark:text-white truncate">
             {inv.invoiceNumber}
           </h1>
-          <p className="text-dark-400 text-sm">{fmt.date(inv.createdAt)}</p>
+          <p className="text-dark-400 text-xs leading-tight mt-0.5">
+            {fmt.date(inv.createdAt)}
+          </p>
         </div>
 
-        {/* REPLACE the old <span> with this */}
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex-shrink-0">
           <span
             className={`text-xs font-bold px-3 py-1.5 rounded-full capitalize ${
               inv.txStatus === "failed"
@@ -277,7 +302,6 @@ export default function InvoiceDetailPage() {
           </span>
         </div>
       </div>
-
       {/* Billing + payment summary */}
       <div className="card">
         <div className="flex items-start justify-between gap-4 mb-6">
@@ -586,7 +610,7 @@ export default function InvoiceDetailPage() {
           )}
 
           {/* Update button */}
-          {inv.delivery.status !== "delivered" && (
+          {inv.status !== "draft" && inv.delivery.status !== "delivered" && (
             <button
               onClick={() => setShowDeliveryUpdate(true)}
               className="btn btn-primary w-full btn-sm"
@@ -1025,6 +1049,24 @@ export default function InvoiceDetailPage() {
       )}
 
       {/* Action buttons */}
+      {inv.status === "draft" ? (
+        <div className="space-y-2">
+          <button
+            onClick={() => navigate(`/dashboard/invoices/${id}/edit`)}
+            className="btn btn-secondary w-full py-3"
+          >
+            Edit Draft
+          </button>
+          <button
+            onClick={() => issueDraft()}
+            disabled={issuing}
+            className="btn btn-primary w-full py-3"
+          >
+            <CheckCircle size={16} />
+            {issuing ? "Issuing..." : "Issue Invoice"}
+          </button>
+        </div>
+      ) : (
       <div className="grid grid-cols-2 gap-1.5 pb-2">
         <button
           onClick={async () => {
@@ -1092,6 +1134,7 @@ export default function InvoiceDetailPage() {
           </button>
         )}
       </div>
+      )}
 
       {/* Refund Modal */}
       {showRefund && (

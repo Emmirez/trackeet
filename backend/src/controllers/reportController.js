@@ -8,7 +8,7 @@ import dayjs from "dayjs";
 export const getSummary = asyncHandler(async (req, res) => {
   const uid = req.user._id;
   const Sale = (await import("../models/Sale.js")).default;
-  const invoices = await Invoice.find({ user: uid }).populate(
+  const invoices = await Invoice.find({ user: uid, status: { $ne: "draft" } }).populate(
     "customer",
     "name",
   );
@@ -179,7 +179,7 @@ export const getInsights = asyncHandler(async (req, res) => {
   const thirtyDaysAgo = now.subtract(30, "day").toDate();
   const sevenDaysAgo = now.subtract(7, "day").toDate();
 
-  const allInvoices = await Invoice.find({ user: uid }).populate(
+  const allInvoices = await Invoice.find({ user: uid, status: { $ne: "draft" } }).populate(
     "customer",
     "name",
   );
@@ -461,6 +461,7 @@ export const getInsights = asyncHandler(async (req, res) => {
     const lastInvoice = await Invoice.findOne({
       user: uid,
       customer: customer._id,
+      status: { $ne: "draft" },
     }).sort({ createdAt: -1 });
     if (!lastInvoice) continue;
     const daysSince = dayjs().diff(dayjs(lastInvoice.createdAt), "day");
@@ -496,6 +497,7 @@ export const exportPDF = asyncHandler(async (req, res) => {
   const user = await User.findById(uid);
   const invoices = await Invoice.find({
     user: uid,
+    status: { $ne: "draft" },
     createdAt: { $gte: startDate },
   })
     .populate("customer", "name phone")
@@ -608,7 +610,7 @@ export const exportPDF = asyncHandler(async (req, res) => {
   doc.text(fmtN(sum(paid)), M + 12, y + 17, { lineBreak: false });
   doc.fillColor("white").fontSize(8).font("Helvetica");
   doc.text(
-    `Outstanding: ${fmtN(sum(pending) + sum(overdue) + sum(partial))}`,
+    `Outstanding: ${fmtN(sum(pending) + sum(overdue) + partial.reduce((s, i) => s + (i.balance || 0), 0))}`,
     M,
     y + 7,
     { align: "right", width: PW - M * 2, lineBreak: false },

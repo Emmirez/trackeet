@@ -231,7 +231,7 @@ export const getInvoices = asyncHandler(async (req, res) => {
   const total = await Invoice.countDocuments(query);
 
   // All invoices for history stats
-  const allInvoices = await Invoice.find({ user: req.user._id });
+  const allInvoices = await Invoice.find({ user: req.user._id, status: { $ne: "draft" } });  
 
   // Selected month stats
   const selectedDate = month && year ? dayjs(`${year}-${month}-01`) : dayjs();
@@ -333,92 +333,50 @@ export const getInvoice = asyncHandler(async (req, res) => {
   res.json({ success: true, invoice });
 });
 
-export const createInvoice = asyncHandler(async (req, res) => {
-  const {
-    customer,
-    items,
-    dueDate,
-    discountPercent,
-    notes,
-    status,
-    amountPaid,
-    paymentMethod,
-    paymentDate,
-    type,
-    txStatus,
-    delivery,
-  } = req.body;
+const assertInvoiceLimit = async (user) => {
+  const plan = user.plan || "free";
+  if (plan === "business" || plan === "enterprise") return;
 
-  const cust = await Customer.findOne({ _id: customer, user: req.user._id });
-  if (!cust) throw new AppError("Customer not found", 404);
+  const PlatformSettings = (await import("../models/PlatformSettings.js")).default;
+  const settings = await PlatformSettings.findOne();
+  const isStarter = plan === "starter";
+  const limit = isStarter ? 200 : (settings?.freeInvoiceLimit ?? 5);
 
-  // Plan limit check
-  const plan = req.user.plan || "free";
-  const PlatformSettings = (await import("../models/PlatformSettings.js"))
-    .default;
-  const platformSettings = await PlatformSettings.findOne();
+  const filter = { user: user._id, status: { $ne: "draft" } };
+  if (isStarter) filter.invoiceDate = { $gte: dayjs().startOf("month").toDate() };
 
-  const PLAN_LIMITS = {
-    free: { invoices: platformSettings?.freeInvoiceLimit ?? 5 },
-    starter: { invoices: 50 },
-    business: { invoices: 500 },
-    enterprise: { invoices: Infinity },
-  };
-
-  const limit = PLAN_LIMITS[plan]?.invoices ?? 5;
-  if (limit !== Infinity) {
-    const invoiceCount = await Invoice.countDocuments({ user: req.user._id });
-    if (invoiceCount >= limit) {
-      throw new AppError(
-        `You've reached the ${limit} invoice limit on the ${plan} plan. Upgrade to create more invoices.`,
-        403,
-      );
-    }
+  if ((await Invoice.countDocuments(filter)) >= limit) {
+    throw new AppError(
+      isStarter
+        ? `You've used your ${limit} invoices for this month. Upgrade for unlimited invoices.`
+        : `You've reached the ${limit} invoice limit on the free plan. Upgrade to create more invoices.`,
+      403,
+    );
   }
+};
 
-  const invoiceNumber = await generateInvoiceNumber(req.user);
-
-  const invoice = await Invoice.create({
-    user: req.user._id,
-    customer,
-    invoiceNumber,
-    items: (items || []).map((i) => ({
-      ...i,
-      product: i.product && mongoose.isValidObjectId(i.product) ? i.product : null,
-    })),
-    dueDate,
-    discountPercent: discountPercent || 0,
-    notes,
-    status: status || "pending",
-    amountPaid: amountPaid || 0,
-    paymentMethod: paymentMethod || null,
-    paymentDate: paymentDate || null,
-    type: type || "standard",
-    txStatus: txStatus || null,
-    delivery: req.body.delivery || { enabled: false, status: "pending" },
-  });
-
-  await invoice.populate("customer", "name phone email");
+// Everything that happens when an invoice becomes real
+const runIssueEffects = async (req, invoice, cust) => {
+  const paid = invoice.amountPaid || 0;
   syncStockSafe(invoice._id);
 
-  // Save payment record if money was received at creation
-  if (amountPaid && amountPaid > 0) {
+  if (paid > 0) {
     await Payment.create({
       user: req.user._id,
       invoice: invoice._id,
-      customer,
-      amount: amountPaid,
-      method: paymentMethod || "bank_transfer",
-      note: `Payment recorded on invoice creation`,
-      createdAt: paymentDate || new Date(),
+      customer: cust._id,
+      amount: paid,
+      method: invoice.paymentMethod || "bank_transfer",
+      note: "Payment recorded on invoice creation",
+      createdAt: invoice.paymentDate || new Date(),
     });
   }
 
-  await Customer.findByIdAndUpdate(customer, {
+  await Customer.findByIdAndUpdate(cust._id, {
     $inc: {
       totalInvoices: 1,
       outstandingBalance: invoice.balance,
-      totalSpent: amountPaid || 0,
+      totalSpent: paid,
     },
   });
 
@@ -429,7 +387,7 @@ export const createInvoice = asyncHandler(async (req, res) => {
     userId: req.user._id,
     type: "invoice",
     title: "Invoice Created",
-    message: `Invoice ${invoiceNumber} for ${cust.name} created.`,
+    message: `Invoice ${invoice.invoiceNumber} for ${cust.name} created.`,
     link: `/dashboard/invoices/${invoice._id}`,
   });
 
@@ -438,7 +396,7 @@ export const createInvoice = asyncHandler(async (req, res) => {
     action: "Created invoice",
     entity: "invoice",
     entityId: invoice._id,
-    details: `${invoiceNumber} for ${cust.name} — ₦${invoice.totalAmount?.toLocaleString()}`,
+    details: `${invoice.invoiceNumber} for ${cust.name} — ₦${invoice.totalAmount?.toLocaleString()}`,
     ip: req.ip,
     userName: `${req.user.firstName} ${req.user.lastName}`,
   });
@@ -448,39 +406,68 @@ export const createInvoice = asyncHandler(async (req, res) => {
     event: "invoice.created",
     data: invoice,
   }).catch(() => {});
+};
 
-  // // Feature 1 — Invoice Automation
-  // try {
-  //   const waSettings = await WhatsAppSettings.findOne({ user: req.user._id });
-  //   if (waSettings?.connected && waSettings?.invoiceAuto) {
-  //     const owner = await User.findById(req.user._id).select("businessName");
-  //     await sendWhatsAppMessage({
-  //       userId: req.user._id.toString(),
-  //       invoice: { ...invoice.toObject(), customer: invoice.customer },
-  //       type: "invoice",
-  //       businessName: owner?.businessName || "Trackeet",
-  //     });
+export const createInvoice = asyncHandler(async (req, res) => {
+  const {
+    customer, items, dueDate, discountPercent, notes, status,
+    amountPaid, paymentMethod, paymentDate, type, txStatus, delivery,
+  } = req.body;
+  const isDraft = status === "draft";
 
-  //     // Send product photos
-  //     if (invoice.productPhotos?.length > 0) {
-  //       const { sendWhatsAppImage } =
-  //         await import("../services/whatsappService.js");
-  //       for (const photoUrl of invoice.productPhotos) {
-  //         await sendWhatsAppImage(
-  //           req.user._id.toString(),
-  //           invoice.customer.phone,
-  //           photoUrl,
-  //           `📦 Product photo — ${invoice.invoiceNumber}`,
-  //         );
-  //         await new Promise((r) => setTimeout(r, 1000));
-  //       }
-  //     }
-  //   }
-  // } catch (err) {
-  //   console.error("❌ WhatsApp auto-send failed:", err.message);
-  // }
+  const cust = await Customer.findOne({ _id: customer, user: req.user._id });
+  if (!cust) throw new AppError("Customer not found", 404);
+  if (!isDraft) await assertInvoiceLimit(req.user);
+
+  const invoice = await Invoice.create({
+    user: req.user._id,
+    customer,
+    invoiceNumber: await generateInvoiceNumber(req.user),
+    items: (items || [])
+      .filter((i) => !isDraft || i.name?.trim())
+      .map((i) => ({
+        ...i,
+        product: i.product && mongoose.isValidObjectId(i.product) ? i.product : null,
+      })),
+    dueDate,
+    discountPercent: discountPercent || 0,
+    notes,
+    status: status || "pending",
+    amountPaid: isDraft ? 0 : amountPaid || 0,
+    paymentMethod: isDraft ? null : paymentMethod || null,
+    paymentDate: isDraft ? null : paymentDate || null,
+    type: type || "standard",
+    txStatus: isDraft ? null : txStatus || null,
+    delivery: delivery || { enabled: false, status: "pending" },
+  });
+
+  await invoice.populate("customer", "name phone email");
+  if (!isDraft) await runIssueEffects(req, invoice, cust);
 
   res.status(201).json({ success: true, invoice });
+});
+
+export const issueDraft = asyncHandler(async (req, res) => {
+  const filter = { _id: req.params.id, user: req.user._id, status: "draft" };
+  const draft = await Invoice.findOne(filter);
+  if (!draft) throw new AppError("Draft not found", 404);
+  if (!draft.items?.length) throw new AppError("Add at least one item", 400);
+  if (!draft.dueDate) throw new AppError("Add a due date", 400);
+
+  const cust = await Customer.findOne({ _id: draft.customer, user: req.user._id });
+  if (!cust) throw new AppError("Customer not found", 404);
+  await assertInvoiceLimit(req.user);
+
+  // Atomic, so a double tap can't issue it twice
+  const invoice = await Invoice.findOneAndUpdate(
+    filter,
+    { $set: { status: "pending", invoiceDate: new Date(), createdAt: new Date() } },
+    { new: true, timestamps: false, overwriteImmutable: true },
+  ).populate("customer", "name phone email");
+  if (!invoice) throw new AppError("Draft already issued", 400);
+
+  await runIssueEffects(req, invoice, cust);
+  res.json({ success: true, invoice });
 });
 
 export const updateInvoice = asyncHandler(async (req, res) => {
@@ -490,6 +477,30 @@ export const updateInvoice = asyncHandler(async (req, res) => {
   });
 
   if (!invoice) throw new AppError("Invoice not found", 404);
+
+    if (invoice.status === "draft") {
+      const b = req.body;
+      if ((b.status && b.status !== "draft") || b.amountPaid > 0 || b.txStatus)
+        throw new AppError("Issue this draft first", 400);
+      if (
+        b.customer &&
+        !(await Customer.exists({ _id: b.customer, user: req.user._id }))
+      )
+        throw new AppError("Customer not found", 404);
+      if (b.items) b.items = b.items.filter((i) => i.name?.trim());
+      [
+        "customer",
+        "items",
+        "dueDate",
+        "discountPercent",
+        "notes",
+        "delivery",
+        "type",
+      ].forEach((k) => b[k] !== undefined && invoice.set(k, b[k]));
+      await invoice.save();
+      await invoice.populate("customer", "name phone email");
+      return res.json({ success: true, invoice });
+    }
 
   const { txStatus, amountPaid, paymentDate, status, ...rest } = req.body;
 
@@ -624,7 +635,7 @@ export const deleteInvoice = asyncHandler(async (req, res) => {
 
   // Remove its payments and take it out of the customer's totals
   await Payment.deleteMany({ invoice: invoice._id, user: req.user._id });
-  await Customer.findByIdAndUpdate(invoice.customer, {
+    if (invoice.status !== "draft") await Customer.findByIdAndUpdate(invoice.customer, {
     $inc: {
       totalInvoices: -1,
       totalSpent: -(invoice.amountPaid || 0),
@@ -664,6 +675,8 @@ export const markPaid = asyncHandler(async (req, res) => {
     user: req.user._id,
   });
   if (!invoice) throw new AppError("Invoice not found", 404);
+
+  if (invoice.status === "draft") throw new AppError("Issue this draft first", 400);
 
   const payAmt = amount || invoice.balance;
   invoice.amountPaid = (invoice.amountPaid || 0) + payAmt;
@@ -757,6 +770,8 @@ export const sendWhatsApp = asyncHandler(async (req, res) => {
     .populate("customer", "name phone email")
     .populate("user", "firstName lastName businessName");
   if (!invoice) throw new AppError("Invoice not found", 404);
+
+  if (invoice.status === "draft") throw new AppError("Issue this draft first", 400);
 
   const owner = await User.findById(req.user._id).select("businessName");
   const bizName = owner?.businessName || "Trackeet";
@@ -865,9 +880,9 @@ export const getInvoicePDF = asyncHandler(async (req, res) => {
 
 export const getDeliveries = asyncHandler(async (req, res) => {
   const { status } = req.query;
-  const query = { user: req.user._id, "delivery.enabled": true };
-  if (status) query["delivery.status"] = status;
 
+  const query = { user: req.user._id, "delivery.enabled": true, status: { $ne: "draft" } };
+  if (status) query["delivery.status"] = status;
   const invoices = await Invoice.find(query)
     .populate("customer", "name phone")
     .sort({ createdAt: -1 });

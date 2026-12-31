@@ -1,6 +1,6 @@
 import PageTitle from "../../components/PageTitle.jsx";
 import { useState, useRef, useEffect } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, useParams, Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Plus,
@@ -712,6 +712,40 @@ export default function CreateInvoicePage() {
   const [productPhotos, setProductPhotos] = useState([]);
   const [productPickerFor, setProductPickerFor] = useState(null); // item index
 
+  const { id: editId } = useParams();
+  const { data: editData } = useQuery({
+    queryKey: ["invoice", editId],
+    queryFn: () => invoiceAPI.getOne(editId).then((r) => r.data),
+    enabled: !!editId,
+  });
+  const loaded = useRef(false);
+
+  useEffect(() => {
+    const d = editData?.invoice;
+    if (!d || loaded.current) return;
+    if (d.status !== "draft") {
+      navigate(`/dashboard/invoices/${d._id}`, { replace: true });
+      return;
+    }
+    loaded.current = true;
+    const day = (v) => (v ? dayjs(v).format("YYYY-MM-DD") : "");
+    setCustomer(d.customer);
+    setDueDate(day(d.dueDate));
+    if (d.items?.length) setItems(d.items.map((it) => ({ ...it, description: it.description || "" })));
+    setDiscountPercent(d.discountPercent || 0);
+    setNotes(d.notes || "");
+
+    const dl = d.delivery || {};
+    setDeliveryEnabled(!!dl.enabled);
+    setDeliveryAddress(dl.address || "");
+    setDeliveryDate(day(dl.estimatedDate));
+    setDeliveryNotes(dl.notes || "");
+    setDeliveryFeeType(dl.feeType || "none");
+    setDeliveryMode(dl.method || "home");
+    setParkName(dl.parkName || "");
+    setDeliveryFee(dl.fee || 0);
+  }, [editData]);
+
   const compressImage = (file) =>
     new Promise((resolve) => {
       const canvas = document.createElement("canvas");
@@ -751,9 +785,10 @@ export default function CreateInvoicePage() {
   });
 
   const { mutate: createInvoice, isPending } = useMutation({
-    mutationFn: (d) => invoiceAPI.create(d),
-    onSuccess: async (res) => {
+    mutationFn: (d) => (editId ? invoiceAPI.update(editId, d) : invoiceAPI.create(d)),
+    onSuccess: async (res, sent) => {
       const invoiceId = res.data.invoice?._id;
+      const isDraft = sent.status === "draft";
 
       // Upload photos first if any
       if (productPhotos.length > 0) {
@@ -775,14 +810,19 @@ export default function CreateInvoicePage() {
 
       // Send WhatsApp after everything is ready
       try {
-        await invoiceAPI.sendWhatsApp(invoiceId);
+        if (!isDraft) await invoiceAPI.sendWhatsApp(invoiceId);
       } catch (err) {
         // Silent — WhatsApp may not be connected
       }
 
+      if (editId) qc.removeQueries({ queryKey: ["invoice", editId] });
       qc.invalidateQueries(["invoices"]);
       qc.invalidateQueries(["dashboard"]);
-      toast.success(`Invoice ${res.data.invoice?.invoiceNumber} created!`);
+      toast.success(
+        isDraft
+          ? "Draft saved"
+          : `Invoice ${res.data.invoice?.invoiceNumber} created!`,
+      );
       navigate(`/dashboard/invoices/${invoiceId}`);
     },
     onError: (err) =>
@@ -860,9 +900,9 @@ export default function CreateInvoicePage() {
 
   const submit = (isDraft = false) => {
     if (!customer) return toast.error("Please select a customer");
-    if (items.some((i) => !i.name.trim()))
+    if (!isDraft && items.some((i) => !i.name.trim()))
       return toast.error("Fill in all item names");
-    if (isPartial && (finalAmountPaid <= 0 || finalAmountPaid >= total)) {
+    if (!isDraft && isPartial && (finalAmountPaid <= 0 || finalAmountPaid >= total)) {
       return toast.error("Partial payment must be between ₦0 and the total");
     }
 
@@ -888,17 +928,32 @@ export default function CreateInvoicePage() {
 
     createInvoice({
       customer: customer._id,
-      items: items.map(({ stockCount, ...it }) => it),
+      items: items.map(({ stockCount, ...it }) => ({
+        ...it,
+        quantity: Number(it.quantity) || 1,
+        unitPrice: Number(it.unitPrice) || 0,
+      })),
       invoiceDate,
-      dueDate:
-        isInstantPaid || isTransferPending || isDeclined ? undefined : dueDate,
+      dueDate: isDraft
+        ? dueDate || undefined
+        : isInstantPaid || isTransferPending || isDeclined
+          ? undefined
+          : dueDate,
       discountPercent,
-      notes: finalNotes,
+      notes: isDraft ? notes : finalNotes,
       status,
-      amountPaid: finalAmountPaid,
-      paymentMethod: isInstantPaid || isPartial ? paymentMethod : undefined,
-      paymentDate: isInstantPaid || isPartial ? new Date() : undefined,
-      txStatus: isTransferPending ? "pending" : isDeclined ? "failed" : null,
+      amountPaid: isDraft ? 0 : finalAmountPaid,
+      paymentMethod:
+        !isDraft && (isInstantPaid || isPartial) ? paymentMethod : undefined,
+      paymentDate:
+        !isDraft && (isInstantPaid || isPartial) ? new Date() : undefined,
+      txStatus: isDraft
+        ? null
+        : isTransferPending
+          ? "pending"
+          : isDeclined
+            ? "failed"
+            : null,
       delivery: deliveryEnabled
         ? {
             enabled: true,
@@ -909,7 +964,8 @@ export default function CreateInvoicePage() {
             notes: deliveryNotes,
             feeType: deliveryFeeType,
             fee:
-              deliveryFeeType === "fixed" || deliveryFeeType === "pay_on_delivery"
+              deliveryFeeType === "fixed" ||
+              deliveryFeeType === "pay_on_delivery"
                 ? deliveryFee
                 : 0,
             status: "pending",
@@ -921,14 +977,23 @@ export default function CreateInvoicePage() {
   return (
     <div className="space-y-4 animate-fade-in max-w-2xl mx-auto">
       {/* Header */}
-      <div className="flex items-center gap-3">
-        <button onClick={() => navigate(-1)} className="btn-ghost p-2">
-          <ArrowLeft size={18} />
-        </button>
-        <div>
-          <PageTitle>Create Invoice</PageTitle>
-          <p className="text-xs text-gray-400">Fill in the details below</p>
+      <div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            aria-label="Go back"
+            className="h-9 w-9 flex flex-shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary hover:bg-primary/20 active:scale-95 transition"
+          >
+            <ArrowLeft size={18} />
+          </button>
+          <div className="min-w-0">
+            <PageTitle>Create Invoice</PageTitle>
+          </div>
         </div>
+        <p className="mt-2 text-sm leading-snug text-dark-500">
+          Add a customer and items below
+        </p>
       </div>
 
       {mode === "standard" && (
@@ -947,8 +1012,7 @@ export default function CreateInvoicePage() {
         </div>
       )}
 
-      {/* Mode toggle */}
-      <div className="flex gap-2 bg-gray-100 dark:bg-gray-800 p-1 rounded-2xl">
+      <div className={`${editId ? "hidden" : "flex"} gap-2 bg-gray-100 dark:bg-gray-800 p-1 rounded-2xl`}>
         <button
           onClick={() => setMode("standard")}
           className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold transition-all
@@ -1720,6 +1784,8 @@ export default function CreateInvoicePage() {
             <button
               onClick={() => submit(false)}
               disabled={isPending}
+              hidden={!!editId}
+              style={editId ? { display: "none" } : undefined}
               className="btn btn-primary flex-1 !py-2 !px-3 !text-sm"
             >
               {isPending ? (

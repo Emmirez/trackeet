@@ -11,6 +11,7 @@ import {
   updateDelivery,
   uploadProductPhotos,
   getDeliveries,
+  issueDraft
 } from "../controllers/invoiceController.js";
 import { protect } from "../middleware/auth.js";
 import { checkInvoiceLimit } from "../middleware/planLimit.js";
@@ -20,9 +21,10 @@ const upload = multer({ dest: "uploads/" });
 const r = express.Router();
 r.use(protect);
 r.get("/", getInvoices);
-r.post("/", checkInvoiceLimit, createInvoice);
+r.post("/", createInvoice);
 r.get('/deliveries', getDeliveries)
 r.get("/:id", getInvoice);
+r.post("/:id/issue", issueDraft);
 r.put("/:id", updateInvoice);
 r.delete("/:id", deleteInvoice);
 r.patch("/:id/mark-paid", markPaid);

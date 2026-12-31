@@ -38,7 +38,7 @@ const PLANS = [
     cta: "Start Starter Plan",
     ctaStyle: "btn-primary",
     features: [
-      "50 invoices per month",
+      "200 invoices per month       ",
       "Unlimited customers",
       "WhatsApp automation",
       "Payment reminders",

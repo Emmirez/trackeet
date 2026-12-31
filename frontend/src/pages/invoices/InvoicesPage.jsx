@@ -363,7 +363,7 @@ export default function InvoicesPage() {
           </div>
 
           {/* Status tabs */}
-          <div className="flex gap-1 bg-gray-100 dark:bg-gray-800 p-1 rounded-xl overflow-x-auto no-scrollbar">
+<div className="grid grid-cols-3 sm:flex gap-1 bg-gray-100 dark:bg-gray-800 p-1 rounded-xl">
             {TABS.map((t) => (
               <button
                 key={t}
@@ -452,7 +452,7 @@ export default function InvoicesPage() {
                         >
                           <ArrowRight size={16} />
                         </Link>
-                        <button
+                        {inv.status !== "draft" && <button
                           onClick={() =>
                             invoiceAPI
                               .sendWhatsApp(inv._id)
@@ -474,7 +474,7 @@ export default function InvoicesPage() {
                             className="w-4 h-4"
                             alt="WA"
                           />
-                        </button>
+                        </button>}
                         <button
                           onClick={() => setToDelete(inv)}
                           className="btn btn-ghost p-2 btn-sm hover:text-danger"
@@ -493,7 +493,7 @@ export default function InvoicesPage() {
 
       {toDelete && (
         <div
-          className="fixed inset-0 z-[60] bg-black/40 flex items-center justify-center p-4"
+className="fixed inset-0 !mt-0 z-[60] bg-black/40 flex items-center justify-center p-4"
           onClick={() => setToDelete(null)}
         >
           <div
@@ -504,9 +504,15 @@ export default function InvoicesPage() {
               Delete {toDelete.invoiceNumber}?
             </p>
             <p className="text-sm text-dark-400">
-              Its payment records will be removed
-              {toDelete.stockDeducted ? " and its items returned to stock" : ""}.
-              If this sale really happened, don't delete it.
+              {toDelete.status === "draft" ? (
+                "This draft will be permanently removed."
+              ) : (
+                <>
+                  Its payment records will be removed
+                  {toDelete.stockDeducted ? " and its items returned to stock" : ""}.
+                  If this sale really happened, don't delete it.
+                </>
+              )}
             </p>
             <div className="flex gap-2">
               <button

@@ -41,6 +41,7 @@ export const invoiceAPI = {
   getAll: (p) => api.get("/invoices", { params: p }),
   getOne: (id) => api.get(`/invoices/${id}`),
   create: (d) => api.post("/invoices", d),
+  issue: (id) => api.post(`/invoices/${id}/issue`),
   update: (id, d) => api.put(`/invoices/${id}`, d),
   delete: (id) => api.delete(`/invoices/${id}`),
   markPaid: (id, d) => api.patch(`/invoices/${id}/mark-paid`, d),
