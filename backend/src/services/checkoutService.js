@@ -9,7 +9,7 @@ import { activeDomainFor } from "../controllers/domainController.js";
 import { checkLowStock } from "./stockAlertService.js";
 import { optionStock } from "../utils/variantStock.js";
 
-export const PLATFORM_FEE_RATE = 0.01; // Free plan: 1% per sale
+export const PLATFORM_FEE_RATE = 0.005; // Free plan: 0.5% per sale
 export const PAID_PLAN_FEE_RATE = 0.002; // Starter, Business, Enterprise: 0.2%
 export const platformFeeRate = (plan) =>
   !plan || plan === "free" ? PLATFORM_FEE_RATE : PAID_PLAN_FEE_RATE;

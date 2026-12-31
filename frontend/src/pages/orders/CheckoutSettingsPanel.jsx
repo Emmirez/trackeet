@@ -166,7 +166,7 @@ export default function CheckoutSettingsPanel() {
             {form.commissionPayer === "customer" ? "customers pay" : "you pay"} a {data.feePercent ?? 1}%
             service fee on each online sale. Payments reach your bank the next business day (weekends and
             public holidays excluded).
-            {data.feePercent === 1 && " Upgrade to any paid plan to pay only 0.2%."}    
+            {data.feePercent === 0.5 && " Upgrade to any paid plan to pay only 0.2%."}  
           </p>
         </div>
       </div>
