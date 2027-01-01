@@ -2,12 +2,14 @@ import PlatformSettings from "../models/PlatformSettings.js";
 
 export const maintenanceCheck = async (req, res, next) => {
   // Skip for admin routes and auth routes
+  const path = req.path;
   if (
-    req.path.startsWith("/api/health") ||
-    req.path.startsWith("/api/admin") ||
-    req.path.startsWith("/api/auth/login") ||
-    req.path.startsWith("/api/auth/forgot") ||
-    req.path.startsWith("/api/auth/reset")
+    !(path.startsWith("/api/") || path.startsWith("/v1")) || // link previews
+    path === "/api/health" ||
+    path.includes("/admin") ||
+    (path.startsWith("/api/auth/") && path !== "/api/auth/register") ||
+    path.endsWith("/webhook") || // Paystack must still get through
+    path.startsWith("/api/checkout/verify/") // people who already paid
   )
     return next();
 

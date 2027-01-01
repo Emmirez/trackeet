@@ -56,6 +56,9 @@ import storeCouponRoutes from "./routes/storeCoupons.js";
 
 import ogRoutes from "./routes/og.js";
 import faqRoutes from "./routes/faq.js";
+import v1Routes from "./routes/v1.js";
+
+
 
 const app = express();
 const server = http.createServer(app);
@@ -251,6 +254,7 @@ app.get("/store/:storeName/product/:productId", async (req, res, next) => {
 });
 
 // Routes
+app.use(maintenanceCheck); 
 app.use("/api/auth", authRoutes);
 app.use("/api/invoices", invoiceRoutes);
 app.use("/api/payments", paymentRoutes);
@@ -284,14 +288,24 @@ app.use("/api/referral", referralRoutes);
 app.use("/api/store-coupons", storeCouponRoutes);
 
 app.use("/api/faq", faqRoutes);
+app.use("/v1", v1Routes);
 
 app.use("/api/og", ogRoutes);
-app.use(maintenanceCheck);
+
 
 // Health check
-app.get("/api/health", (_, res) =>
-  res.json({ status: "ok", env: process.env.NODE_ENV }),
-);
+app.get("/api/health", async (_, res) => {
+  const PlatformSettings = (await import("./models/PlatformSettings.js")).default;
+  const settings = await PlatformSettings.findOne()
+    .select("maintenanceMode")
+    .catch(() => null);
+  res.set("Cache-Control", "no-store");
+  res.json({
+    status: "ok",
+    env: process.env.NODE_ENV,
+    maintenance: !!settings?.maintenanceMode,
+  });
+});
 
 // 404 handler
 app.use((req, res) =>
@@ -308,6 +322,8 @@ app.use((err, req, res, next) => {
     ...(process.env.NODE_ENV === "development" && { stack: err.stack }),
   });
 });
+
+
 
 // Start cron jobs
 // initCrons();

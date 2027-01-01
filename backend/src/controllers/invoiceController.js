@@ -15,6 +15,7 @@ import multer from "multer";
 import dayjs from "dayjs";
 import mongoose from "mongoose";
 import { adjustStock } from "../services/stockAlertService.js";
+import { markOverdue } from "../services/overdueService.js";
 
 const PLAN_LIMITS = {
   free: { invoices: 5 },
@@ -205,12 +206,9 @@ export const getInvoices = asyncHandler(async (req, res) => {
 
   // Auto-mark overdue
   try {
-    await Invoice.updateMany(
-      { user: req.user._id, status: "pending", dueDate: { $lt: new Date() } },
-      { status: "overdue" },
-    );
+    await markOverdue({ user: req.user._id });
   } catch (err) {
-    console.error("updateMany timeout:", err.message);
+    console.error("Overdue check failed:", err.message);
   }
 
   const invoices = await Invoice.find(query)
@@ -322,12 +320,13 @@ export const getInvoice = asyncHandler(async (req, res) => {
 
   // Auto-update overdue status on fetch
   if (
-    invoice.status === "pending" &&
+    ["pending", "partial"].includes(invoice.status) &&
     invoice.dueDate &&
     new Date(invoice.dueDate) < new Date()
   ) {
+    
+    await markOverdue({ _id: invoice._id });
     invoice.status = "overdue";
-    await invoice.save();
   }
 
   res.json({ success: true, invoice });
@@ -646,11 +645,15 @@ export const updateInvoice = asyncHandler(async (req, res) => {
       $inc: { totalSpent: paid, outstandingBalance: -paid },
     }).catch(() => {});
 
+    for (const event of ["payment.received", "invoice.paid"])
+      triggerWebhook({ userId: req.user._id, event, data: updated });    
     syncStockSafe(invoice._id);
     return res.json({ success: true, invoice: updated });
   }
 
   // For anything else — normal update
+  delete req.body.user;
+  delete req.body._id;
   const updated = await Invoice.findOneAndUpdate(
     { _id: req.params.id, user: req.user._id },
     { $set: req.body },
@@ -772,6 +775,9 @@ export const markPaid = asyncHandler(async (req, res) => {
     event: "payment.received",
     data: invoice,
   }).catch(() => {});
+
+    if (invoice.status === "paid")
+    triggerWebhook({ userId: req.user._id, event: "invoice.paid", data: invoice });
 
   // Feature 2 — Payment Confirmation
   try {

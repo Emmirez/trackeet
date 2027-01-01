@@ -11,9 +11,7 @@ const PLAN_LIMITS = {
 
 export const getApiKeys = asyncHandler(async (req, res) => {
   // checkPlan(req.user) // disabled for testing
-  const keys = await ApiKey.find({ user: req.user._id }).sort({
-    createdAt: -1,
-  });
+  const keys = await ApiKey.find({ user: req.user._id }).select("-key").sort({ createdAt: -1 });
   res.json({ success: true, keys });
 });
 
@@ -52,14 +50,15 @@ export const generateApiKey = asyncHandler(async (req, res) => {
   const apiKey = await ApiKey.create({
     user: req.user._id,
     name,
-    key: rawKey,
+    key: crypto.createHash("sha256").update(rawKey).digest("hex"),
     prefix,
     permissions,
     status: "active",
   });
 
   // Return full key ONCE — never shown again
-  res.status(201).json({ success: true, apiKey, fullKey: rawKey });
+  const { key, ...safe } = apiKey.toObject();
+  res.status(201).json({ success: true, apiKey: safe, fullKey: rawKey });
 });
 
 export const revokeApiKey = asyncHandler(async (req, res) => {

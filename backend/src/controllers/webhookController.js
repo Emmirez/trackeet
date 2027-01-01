@@ -1,7 +1,8 @@
 import crypto from "crypto";
 import Webhook from "../models/Webhook.js";
 import { asyncHandler, AppError } from "../utils/appError.js";
-import { triggerWebhook } from "../services/webhookService.js";
+import { deliverWebhook } from "../services/webhookService.js";
+import { assertSafeUrl } from "../utils/safeUrl.js";
 
 const PLAN_LIMITS = {
   free: { webhooks: 0 },
@@ -25,11 +26,7 @@ export const createWebhook = asyncHandler(async (req, res) => {
   if (!events?.length) throw new AppError("Select at least one event", 400);
 
   // Validate URL
-  try {
-    new URL(url);
-  } catch {
-    throw new AppError("Invalid URL", 400);
-  }
+await assertSafeUrl(url);
 
   const plan = req.user.plan || "free";
   const limit = PLAN_LIMITS[plan]?.webhooks ?? 0;
@@ -69,9 +66,15 @@ export const updateWebhook = asyncHandler(async (req, res) => {
 
   const { name, url, events, status } = req.body;
   if (name) webhook.name = name;
-  if (url) webhook.url = url;
+    if (url) {
+    await assertSafeUrl(url);
+    webhook.url = url;
+  }
   if (events) webhook.events = events;
-  if (status) webhook.status = status;
+  if (status) {
+    if (status === "active") webhook.failCount = 0;
+    webhook.status = status;
+  }  
 
   await webhook.save();
   res.json({ success: true, webhook });
@@ -89,17 +92,12 @@ export const testWebhook = asyncHandler(async (req, res) => {
   });
   if (!webhook) throw new AppError("Webhook not found", 404);
 
-  await triggerWebhook({
-    userId: req.user._id,
-    event: "invoice.created",
-    data: {
-      invoiceNumber: "INV-TEST-0001",
-      customer: { name: "Test Customer", phone: "+2348000000000" },
-      totalAmount: 10000,
-      status: "pending",
-      test: true,
-    },
+  const result = await deliverWebhook(webhook, webhook.events[0] || "invoice.created", {
+    test: true,
+    invoiceNumber: "INV-TEST-0001",
+    totalAmount: 10000,
   });
-
-  res.json({ success: true, message: "Test webhook sent" });
+  if (!result.ok) throw new AppError(`Test failed: ${result.error}`, 400);
+  res.json({ success: true, message: "Test webhook delivered" });
 });
+

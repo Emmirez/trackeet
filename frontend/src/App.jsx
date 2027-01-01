@@ -18,6 +18,7 @@ import ProductStorePage from "./pages/store/ProductStorePage.jsx";
 import OrderStatusPage from "./pages/store/OrderStatusPage.jsx";
 import ErrorPage from "./pages/ErrorPage.jsx";
 
+
 // ── Loaded only when opened ──
 // If a new version was deployed while someone had the site open, their old page files
 // no longer exist; reload once to get the new ones instead of showing an error.
@@ -161,11 +162,20 @@ export default function App() {
   }, [user?._id]);
 
   useEffect(() => {
-    api
-      .get("/admin/platform-settings/public")
-      .then((res) => setMaintenance(res.data.maintenance || false))
-      .catch(() => {})
-      .finally(() => setChecking(false));
+    const check = () =>
+      api
+        .get("/admin/platform-settings/public")
+        .then((res) => setMaintenance(res.data.maintenance || false))
+        .catch(() => {})
+        .finally(() => setChecking(false));
+
+    check();
+    const timer = setInterval(check, 15000);
+    window.addEventListener("focus", check);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", check);
+    };
   }, []);
 
   const isAdmin = user?.role === "admin" || user?.role === "superadmin";
@@ -174,7 +184,13 @@ export default function App() {
   if (checking) return null;
 
   // Show maintenance page for non-admins
-  if (maintenance && !isAdmin) return <MaintenancePage />;
+  const openPages = [
+    "/", "/features", "/pricing", "/how-it-works", "/faq", "/about",
+    "/contact", "/privacy", "/terms", "/login",
+  ];
+  const isOpen = !getCustomDomainStore() && openPages.includes(location.pathname);
+
+  if (maintenance && !isAdmin && !isOpen) return <MaintenancePage />;
 
   return (
     <div className="overflow-x-hidden max-w-full">

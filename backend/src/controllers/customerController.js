@@ -2,22 +2,30 @@ import Customer from "../models/Customer.js";
 import Invoice from "../models/Invoice.js";
 import { asyncHandler, AppError } from "../utils/appError.js";
 import { logActivity } from "../utils/activityLogger.js";
+import { triggerWebhook } from "../services/webhookService.js";
 
-const PLAN_LIMITS = {
-  free: { customers: 10 },
-  starter: { customers: 100 },
-  business: { customers: 1000 },
-  enterprise: { customers: Infinity },
+const customerLimit = async (plan = "free") => {
+  if (plan === "starter") return 100;
+  if (plan === "business") return 1000;
+  if (plan === "enterprise") return Infinity;
+  const PlatformSettings = (await import("../models/PlatformSettings.js")).default;
+  return (await PlatformSettings.findOne())?.freeCustomerLimit ?? 10;
+};
+
+// Fields a request must never set
+const clean = ({ user, _id, totalInvoices, totalSpent, outstandingBalance, ...rest }) => rest;
+
+const notify = async (userId, event, list) => {
+  for (const data of list) await triggerWebhook({ userId, event, data });
 };
 
 export const getCustomers = asyncHandler(async (req, res) => {
   const { search } = req.query;
   const query = { user: req.user._id };
-  if (search)
-    query.$or = [
-      { name: { $regex: search, $options: "i" } },
-      { phone: { $regex: search } },
-    ];
+  if (search) {
+    const safe = String(search).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    query.$or = [{ name: { $regex: safe, $options: "i" } }, { phone: { $regex: safe } }];
+  }
   const customers = await Customer.find(query).sort({ createdAt: -1 });
   res.json({ success: true, customers });
 });
@@ -38,20 +46,8 @@ export const getCustomer = asyncHandler(async (req, res) => {
 });
 
 export const createCustomer = asyncHandler(async (req, res) => {
-  // Plan limit check
   const plan = req.user.plan || "free";
-  const PlatformSettings = (await import("../models/PlatformSettings.js"))
-    .default;
-  const platformSettings = await PlatformSettings.findOne();
-
-  const PLAN_LIMITS = {
-    free: { customers: platformSettings?.freeCustomerLimit ?? 10 },
-    starter: { customers: 100 },
-    business: { customers: 1000 },
-    enterprise: { customers: Infinity },
-  };
-
-  const limit = PLAN_LIMITS[plan]?.customers ?? 10;
+  const limit = await customerLimit(plan);
   if (limit !== Infinity) {
     const customerCount = await Customer.countDocuments({ user: req.user._id });
     if (customerCount >= limit) {
@@ -62,7 +58,7 @@ export const createCustomer = asyncHandler(async (req, res) => {
     }
   }
 
-  const customer = await Customer.create({ ...req.body, user: req.user._id });
+  const customer = await Customer.create({ ...clean(req.body), user: req.user._id });
 
   await logActivity({
     userId: req.user._id,
@@ -73,13 +69,14 @@ export const createCustomer = asyncHandler(async (req, res) => {
     ip: req.ip,
     userName: `${req.user.firstName} ${req.user.lastName}`,
   });
+  notify(req.user._id, "customer.created", [customer]);
   res.status(201).json({ success: true, customer });
 });
 
 export const updateCustomer = asyncHandler(async (req, res) => {
   const customer = await Customer.findOneAndUpdate(
     { _id: req.params.id, user: req.user._id },
-    req.body,
+    clean(req.body),
     { new: true, runValidators: true },
   );
   if (!customer) throw new AppError("Customer not found", 404);
@@ -102,7 +99,7 @@ export const deleteCustomer = asyncHandler(async (req, res) => {
     ip: req.ip,
     userName: `${req.user.firstName} ${req.user.lastName}`,
   });
-
+  notify(req.user._id, "customer.deleted", [customer]);
   res.json({ success: true, message: "Customer deleted" });
 });
 
@@ -112,16 +109,10 @@ export const importCustomers = asyncHandler(async (req, res) => {
 
   // Plan limit check
   const plan = req.user.plan || "free";
-  const limit = PLAN_LIMITS[plan]?.customers ?? 10;
-  if (limit !== Infinity) {
-    const currentCount = await Customer.countDocuments({ user: req.user._id });
-    if (currentCount >= limit) {
-      throw new AppError(
-        `You've reached the ${limit} customer limit on the ${plan} plan. Upgrade to import more customers.`,
-        403,
-      );
-    }
-  }
+  const limit = await customerLimit(plan);
+  const room = limit - (await Customer.countDocuments({ user: req.user._id }));
+  if (room <= 0) throw new AppError(`You've reached the ${limit} customer limit on the ${plan} plan.`, 403);
+  const created = [];
 
   const results = { imported: 0, skipped: 0, errors: [] };
 
@@ -147,21 +138,27 @@ export const importCustomers = asyncHandler(async (req, res) => {
         continue;
       }
 
-      await Customer.create({
+      if (results.imported >= room) {
+        results.skipped++;
+        results.errors.push(`Skipped: ${name} — plan limit reached`);
+        continue;
+      }      
+
+      const added = await Customer.create({      
         user: req.user._id,
         name,
         phone,
         email,
         businessName: row.businessName?.trim() || "",
       });
-
+    created.push(added);
       results.imported++;
     } catch (err) {
       results.skipped++;
       results.errors.push(`Failed: ${row.name || "unknown"} — ${err.message}`);
     }
   }
-
+notify(req.user._id, "customer.created", created);
   res.json({ success: true, ...results });
 });
 
@@ -174,6 +171,8 @@ export const deleteManyCustomers = asyncHandler(async (req, res) => {
   if (!ids.length) throw new AppError("Select at least one customer", 400);
   if (ids.length > 1000) throw new AppError("You can delete up to 1,000 customers at a time", 400);
 
+  const removed = await Customer.find({ _id: { $in: ids }, user: req.user._id });
+
   const { deletedCount } = await Customer.deleteMany({ _id: { $in: ids }, user: req.user._id });
 
   await logActivity({
@@ -184,6 +183,6 @@ export const deleteManyCustomers = asyncHandler(async (req, res) => {
     ip: req.ip,
     userName: `${req.user.firstName} ${req.user.lastName}`,
   });
-
+  notify(req.user._id, "customer.deleted", removed);
   res.json({ success: true, deleted: deletedCount });
 });

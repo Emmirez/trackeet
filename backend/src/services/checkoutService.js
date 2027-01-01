@@ -8,6 +8,7 @@ import { createNotification } from "../utils/createNotification.js";
 import { activeDomainFor } from "../controllers/domainController.js";
 import { checkLowStock } from "./stockAlertService.js";
 import { optionStock } from "../utils/variantStock.js";
+import { triggerWebhook } from "./webhookService.js"
 
 export const PLATFORM_FEE_RATE = 0.005; // Free plan: 0.5% per sale
 export const PAID_PLAN_FEE_RATE = 0.002; // Starter, Business, Enterprise: 0.2%
@@ -382,6 +383,8 @@ export const markOrderPaid = async (reference) => {
   if (order.couponCode) {
     await StoreCoupon.updateOne({ user: order.user, code: order.couponCode }, { $inc: { usedCount: 1 } });
   }
+
+  triggerWebhook({ userId: order.user, event: "order.paid", data: order });
 
   // Notify owner: dashboard + WhatsApp (to their own linked number)
   const owner = await User.findById(order.user).select("businessName firstName storeName");

@@ -518,8 +518,10 @@ export default function AdminSettingsPage() {
             className="flex items-center justify-between p-3 bg-gray-50 dark:bg-dark rounded-xl"
           >
             <span className="text-sm text-dark-400">{r.label}</span>
-            <span className="font-semibold text-sm text-dark dark:text-white capitalize">
-              {r.value}
+            <span className="font-semibold text-sm text-dark dark:text-white">
+              {["Environment", "Your Role"].includes(r.label)
+                ? r.value?.charAt(0).toUpperCase() + r.value?.slice(1)
+                : r.value}
             </span>
           </div>
         ))}

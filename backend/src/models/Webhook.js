@@ -12,6 +12,7 @@ const webhookSchema = new mongoose.Schema(
         enum: [
           "invoice.created",
           "invoice.paid",
+          "order.paid",
           "invoice.overdue",
           "invoice.deleted",
           "customer.created",

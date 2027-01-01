@@ -217,6 +217,7 @@ className="btn btn-primary btn-sm w-full justify-center sm:w-auto flex-shrink-0"
               desc: "List all customers",
             },
             { method: "GET", path: "/v1/payments", desc: "List all payments" },
+            { method: "GET", path: "/v1/reports/summary", desc: "Invoice totals" },
           ].map((endpoint, i) => (
             <div key={i} className="p-3 bg-gray-50 dark:bg-dark rounded-xl">
               <div className="flex items-center gap-2 mb-1">

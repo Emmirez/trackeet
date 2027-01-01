@@ -9,20 +9,21 @@ import Subscription from "../models/Subscription.js";
 import { startCheckoutReminders } from "./checkoutReminderService.js";
 import { processSubscriptionRollover } from "./subscriptionService.js";
 import { startCampaignWorker } from "./campaignService.js";
+import { markOverdue } from "./overdueService.js";
 
 
-const markOverdue = async () => {
-  const result = await Invoice.updateMany(
-    {
-      status: { $in: ["pending", "partial"] },
-      dueDate: { $lt: new Date() },
-    },
-    { status: "overdue" },
-  );
-  if (result.modifiedCount > 0) {
-    console.log(`✅ Marked ${result.modifiedCount} invoice(s) as overdue`);
-  }
-};
+// const markOverdue = async () => {
+//   const result = await Invoice.updateMany(
+//     {
+//       status: { $in: ["pending", "partial"] },
+//       dueDate: { $lt: new Date() },
+//     },
+//     { status: "overdue" },
+//   );
+//   if (result.modifiedCount > 0) {
+//     console.log(`✅ Marked ${result.modifiedCount} invoice(s) as overdue`);
+//   }
+// };
 
 export const initCrons = () => {
   // Run immediately on server start
@@ -35,77 +36,125 @@ export const initCrons = () => {
     5000,
   );
 
-  // Mark overdue invoices — every day at 8 AM
-  cron.schedule("0 8 * * *", async () => {
-    console.log("Running overdue check...");
-    await markOverdue();
-  });
+  // // Mark overdue invoices — every day at 8 AM
+  // cron.schedule("0 8 * * *", async () => {
+  //   console.log("Running overdue check...");
+  //   await markOverdue();
+  // });
+
+    // Mark overdue invoices every hour (also fires the webhook)
+  cron.schedule("0 * * * *", () =>
+    markOverdue().catch((err) => console.error("Overdue check failed:", err.message)),
+  );
 
   // Payment reminders — every day at 9 AM
-  cron.schedule("0 9 * * *", async () => {
-    console.log("Running payment reminders...");
+  //cron.schedule("0 9 * * *", async () => {
+  //   console.log("Running payment reminders...");
 
-    const tomorrow = dayjs().add(1, "day").toDate();
-    const in2days = dayjs().add(2, "day").toDate();
+  //   const tomorrow = dayjs().add(1, "day").toDate();
+  //   const in2days = dayjs().add(2, "day").toDate();
 
-    // 1 — Due soon (pending/partial due in next 2 days)
-    const dueSoon = await Invoice.find({
-      status: { $in: ["pending", "partial"] },
-      dueDate: { $gte: tomorrow, $lte: in2days },
-    })
-      .populate("customer", "name phone")
-      .populate("user");
+  //   // 1 — Due soon (pending/partial due in next 2 days)
+  //   const dueSoon = await Invoice.find({
+  //     status: { $in: ["pending", "partial"] },
+  //     dueDate: { $gte: tomorrow, $lte: in2days },
+  //   })
+  //     .populate("customer", "name phone")
+  //     .populate("user");
 
-    // 2 — Overdue invoices
-    const overdue = await Invoice.find({
-      status: "overdue",
-    })
-      .populate("customer", "name phone")
-      .populate("user");
+  //   // 2 — Overdue invoices
+  //   const overdue = await Invoice.find({
+  //     status: "overdue",
+  //   })
+  //     .populate("customer", "name phone")
+  //     .populate("user");
 
-    // 3 — Partial balance remaining
-    const partial = await Invoice.find({
-      status: "partial",
-      balance: { $gt: 0 },
-    })
-      .populate("customer", "name phone")
-      .populate("user");
+  //   // 3 — Partial balance remaining
+  //   const partial = await Invoice.find({
+  //     status: "partial",
+  //     balance: { $gt: 0 },
+  //   })
+  //     .populate("customer", "name phone")
+  //     .populate("user");
 
-    const allInvoices = [...dueSoon, ...overdue, ...partial];
+  //   const allInvoices = [...dueSoon, ...overdue, ...partial];
 
-    // Deduplicate by invoice ID
-    const unique = [
-      ...new Map(allInvoices.map((i) => [i._id.toString(), i])).values(),
-    ];
+  //   // Deduplicate by invoice ID
+  //   const unique = [
+  //     ...new Map(allInvoices.map((i) => [i._id.toString(), i])).values(),
+  //   ];
 
-    for (const invoice of unique) {
-      try {
-        const settings = await WhatsAppSettings.findOne({
-          user: invoice.user._id,
-        });
-        if (settings?.connected && settings?.paymentReminder) {
-          const type = invoice.status === "overdue" ? "overdue" : "reminder";
-          const owner = await User.findById(invoice.user._id).select(
-            "businessName",
-          );
+  //   for (const invoice of unique) {
+  //     try {
+  //       const settings = await WhatsAppSettings.findOne({
+  //         user: invoice.user._id,
+  //       });
+  //       if (settings?.connected && settings?.paymentReminder) {
+  //         const type = invoice.status === "overdue" ? "overdue" : "reminder";
+  //         const owner = await User.findById(invoice.user._id).select(
+  //           "businessName",
+  //         );
+  //         await sendWhatsAppMessage({
+  //           userId: invoice.user._id.toString(),
+  //           invoice,
+  //           type,
+  //           businessName: owner?.businessName || "Trackeet",
+  //         });
+  //         console.log(
+  //           `✅ Reminder sent: ${invoice.invoiceNumber} — ${invoice.status}`,
+  //         );
+  //       }
+  //     } catch (err) {
+  //       console.error(
+  //         `❌ Reminder failed ${invoice.invoiceNumber}:`,
+  //         err.message,
+  //       );
+  //     }
+  //   }
+  // });
+
+    // Payment reminders, 9 AM Nigerian time:
+  // once 2 days before the due date, then 1, 3 and 7 days after it
+  cron.schedule(
+    "0 9 * * *",
+    async () => {
+      console.log("Running payment reminders...");
+
+      const invoices = await Invoice.find({
+        status: { $in: ["pending", "partial", "overdue"] },
+        dueDate: {
+          $gte: dayjs().subtract(8, "day").toDate(),
+          $lte: dayjs().add(3, "day").toDate(),
+        },
+      })
+        .populate("customer", "name phone")
+        .populate("user");
+
+      for (const invoice of invoices) {
+        const daysLate = dayjs()
+          .startOf("day")
+          .diff(dayjs(invoice.dueDate).startOf("day"), "day");
+        if (![-2, 1, 3, 7].includes(daysLate)) continue;
+
+        try {
+          const settings = await WhatsAppSettings.findOne({ user: invoice.user._id });
+          if (!settings?.connected || !settings?.paymentReminder) continue;
+
           await sendWhatsAppMessage({
             userId: invoice.user._id.toString(),
             invoice,
-            type,
-            businessName: owner?.businessName || "Trackeet",
+            type: daysLate > 0 ? "overdue" : "reminder",
+            businessName: invoice.user.businessName || "Trackeet",
           });
-          console.log(
-            `✅ Reminder sent: ${invoice.invoiceNumber} — ${invoice.status}`,
-          );
+          console.log(`✅ Reminder sent: ${invoice.invoiceNumber}`);
+          await new Promise((r) => setTimeout(r, 3000)); // space out messages
+        } catch (err) {
+          console.error(`❌ Reminder failed ${invoice.invoiceNumber}:`, err.message);
         }
-      } catch (err) {
-        console.error(
-          `❌ Reminder failed ${invoice.invoiceNumber}:`,
-          err.message,
-        );
       }
-    }
-  });
+    },
+    { timezone: "Africa/Lagos" },
+  );
 
   // Daily at 8:30AM
   cron.schedule("30 8 * * *", async () => {

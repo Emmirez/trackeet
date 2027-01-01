@@ -1,3 +1,6 @@
+import { getCustomDomainStore } from "./CustomDomainGate.jsx";
+
+
 export default function MaintenancePage() {
   return (
     <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
@@ -17,10 +20,16 @@ export default function MaintenancePage() {
               href="mailto:support@gettrackeet.com"
               className="text-purple-600 font-semibold hover:underline"
             >
-              support@gettrackeet.com
+              hello@gettrackeet.com
             </a>
           </p>
         </div>
+                <a
+          href={getCustomDomainStore() ? "https://gettrackeet.com" : "/"}
+          className="inline-block mt-6 text-sm font-bold text-purple-600 underline"
+        >
+          Visit our website →
+        </a>
         <p className="text-xs text-gray-400 mt-8">
           Powered by <span className="font-bold text-purple-600">Trackeet</span>
         </p>

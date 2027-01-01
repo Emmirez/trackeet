@@ -55,6 +55,7 @@ const ALL_EVENTS = [
     label: "💰 Payment Received",
     desc: "When a payment is recorded",
   },
+  { value: "order.paid", label: "🛍️ Store Order Paid", desc: "When a customer pays on your store" },
 ];
 
 export default function WebhooksPage() {
@@ -256,7 +257,7 @@ export default function WebhooksPage() {
                     <p className="text-xs text-dark-400 font-mono truncate">
                       {wh.url}
                     </p>
-<div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-dark-400">
+                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-dark-400">
                       <span>✅ {wh.successCount || 0} success</span>
                       <span>❌ {wh.failCount || 0} failed</span>
                       {wh.lastTriggered && (
@@ -264,7 +265,16 @@ export default function WebhooksPage() {
                       )}
                     </div>
                   </div>
-<div className="flex items-center justify-end gap-2 flex-shrink-0">
+                   <div className="flex items-center justify-end gap-2 flex-shrink-0">
+                      <button
+                      onClick={() => {
+                        navigator.clipboard.writeText(wh.secret || "");
+                        toast.success("Signing secret copied");
+                      }}
+                      className="btn btn-ghost btn-sm"
+                    >
+                      <Copy size={12} /> Secret
+                    </button>
                     <button
                       onClick={() => test(wh._id)}
                       className="btn btn-ghost btn-sm border border-primary/20 text-primary hover:bg-primary-light"
