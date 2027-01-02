@@ -135,7 +135,7 @@ export default function ApiKeysPage() {
         </div>
         <button
           onClick={() => setShowCreate(true)}
-className="btn btn-primary btn-sm w-full justify-center sm:w-auto flex-shrink-0"
+          className="btn btn-primary btn-sm w-full justify-center sm:w-auto flex-shrink-0"
         >
           <Plus size={16} /> Generate Key
         </button>
@@ -199,15 +199,14 @@ className="btn btn-primary btn-sm w-full justify-center sm:w-auto flex-shrink-0"
           Include your API key in the request header:
         </p>
         <div className="p-3 bg-dark rounded-xl font-mono text-xs text-success overflow-x-auto">
-          <p className="text-gray-400"># Example request</p>
-          <p className="mt-1">curl https://api.gettrackeet.com/v1/invoices \</p>
-          <p className="ml-4">
-            -H{" "}
+          <p className="text-gray-400"># Example request (Command Prompt/PowerShell)</p>
+          <p className="mt-1">
+            curl.exe https://trackeet-d2cr.onrender.com/v1/invoices -H{" "}
             <span className="text-warning">"x-api-key: tsk_your_key_here"</span>
           </p>
         </div>
 
-<div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">
           {[
             { method: "GET", path: "/v1/invoices", desc: "List all invoices" },
             { method: "POST", path: "/v1/invoices", desc: "Create an invoice" },
@@ -217,7 +216,11 @@ className="btn btn-primary btn-sm w-full justify-center sm:w-auto flex-shrink-0"
               desc: "List all customers",
             },
             { method: "GET", path: "/v1/payments", desc: "List all payments" },
-            { method: "GET", path: "/v1/reports/summary", desc: "Invoice totals" },
+            {
+              method: "GET",
+              path: "/v1/reports/summary",
+              desc: "Invoice totals",
+            },
           ].map((endpoint, i) => (
             <div key={i} className="p-3 bg-gray-50 dark:bg-dark rounded-xl">
               <div className="flex items-center gap-2 mb-1">
@@ -275,7 +278,7 @@ className="btn btn-primary btn-sm w-full justify-center sm:w-auto flex-shrink-0"
                     : "border-dark-200 dark:border-gray-700 bg-gray-50 dark:bg-dark"
                 }`}
               >
-<div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+                <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
                   <div className="flex items-center gap-3 flex-1 min-w-0">
                     <div
                       className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 ${
@@ -311,7 +314,7 @@ className="btn btn-primary btn-sm w-full justify-center sm:w-auto flex-shrink-0"
                       <p className="font-mono text-xs text-dark-400">
                         {key.prefix}••••••••••••••••
                       </p>
-<div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-dark-400">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-dark-400">
                         <span>
                           Created {dayjs(key.createdAt).format("D MMM YYYY")}
                         </span>
@@ -323,7 +326,7 @@ className="btn btn-primary btn-sm w-full justify-center sm:w-auto flex-shrink-0"
                     </div>
                   </div>
 
-<div className="flex items-center justify-end gap-2 flex-shrink-0">
+                  <div className="flex items-center justify-end gap-2 flex-shrink-0">
                     {key.status === "active" && (
                       <button
                         onClick={() => handleRevoke(key)}

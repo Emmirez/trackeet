@@ -224,29 +224,24 @@ const itemsText = (order, productBase = "") =>
     .join("\n");
 
 // Receipt with photos: one item = photo + receipt, several = receipt then photos
-const sendReceipt = async (order, message, productBase) => {
+const sendReceipt = async (order, message, productBase, to = order.customerPhone) => {
   try {
     const { sendRawWhatsAppMessage, sendWhatsAppImage } = await import("./whatsappService.js");
     const withPhoto = order.items.filter((i) => i.image);
 
     if (order.items.length === 1 && withPhoto.length) {
-      await sendWhatsAppImage(order.user, order.customerPhone, withPhoto[0].image, message);
+      await sendWhatsAppImage(order.user, to, withPhoto[0].image, message);
       return;
     }
 
-    await sendRawWhatsAppMessage(order.user, order.customerPhone, message);
+    await sendRawWhatsAppMessage(order.user, to, message);
     for (const item of withPhoto.slice(0, 4)) {
       const link = productBase && item.product ? `\n🔗 ${productBase}/product/${item.product}` : "";
-      await sendWhatsAppImage(
-        order.user,
-        order.customerPhone,
-        item.image,
-        itemsText({ items: [item] }) + link,
-      );
+      await sendWhatsAppImage(order.user, to, item.image, itemsText({ items: [item] }) + link);
       await new Promise((r) => setTimeout(r, 600));
     }
   } catch (e) {
-    console.log("Checkout receipt skipped:", e.message);
+    console.log("Checkout WhatsApp message skipped:", e.message);
   }
 };
 
@@ -412,19 +407,6 @@ export const markOrderPaid = async (reference) => {
         : `🚚 *Home delivery:* ${order.deliveryAddress}${order.deliveryState ? `, ${order.deliveryState}` : ""}` +
           (order.riderFee ? `\n🛵 *Pay rider:* ${fmtN(order.riderFee)} delivery fee, paid to the rider directly` : "");
 
-  const wa = await WhatsAppSettings.findOne({ user: order.user }).select("connected phoneNumber");
-  if (wa?.connected && wa.phoneNumber) {
-    await sendWhatsApp(
-      order.user,
-      wa.phoneNumber,
-      `🛍️ *New paid order — ${noLink(order.orderNumber)}*\n\n${itemsText(order)}\n\n` +
-        `👤 ${order.customerName} (+${order.customerPhone})\n${deliveryLine}\n` +
-        `💰 You receive: *${fmtN(order.vendorAmount)}*${shortNote}\n\nManage it in your Trackeet dashboard → Orders.`,
-    );
-  }
-
-  const trackLink = await orderTrackUrl(order);
-  // Receipt to customer
   const domain = await activeDomainFor(order.user);
   const site = (process.env.FRONTEND_URL || "https://gettrackeet.com").split(",")[0].trim().replace(/\/$/, "");
   const productBase = domain
@@ -433,8 +415,37 @@ export const markOrderPaid = async (reference) => {
       ? `${site}/store/${owner.storeName}`
       : "";
   const subtotal = order.items.reduce((s, i) => s + i.total, 0);
+  const paidOn = new Date(order.paymentDate).toLocaleString("en-NG", {
+    day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Africa/Lagos",
+  });
 
-  await sendReceipt(
+  const wa = await WhatsAppSettings.findOne({ user: order.user }).select("connected phoneNumber");
+  if (wa?.connected && wa.phoneNumber) {
+    sendReceipt(
+      order,
+      `🛍️ *New paid order — ${noLink(order.orderNumber)}*\n` +
+        `Date: ${paidOn}\n\n` +
+        `${itemsText(order, productBase)}\n\n` +
+        `👤 ${order.customerName} (+${order.customerPhone})\n` +
+        (order.customerEmail ? `✉️ ${order.customerEmail}\n` : "") +
+        `${deliveryLine}\n` +
+        (order.deliveryNote ? `📝 ${order.deliveryNote}\n` : "") +
+        `\nSubtotal: ${fmtN(subtotal)}\n` +
+        (order.discount ? `Discount: -${fmtN(order.discount)}\n` : "") +
+        `Delivery: ${fmtN(order.deliveryFee)}\n` +
+        `Customer paid: ${fmtN(order.grandTotal)}\n` +
+        `Fees & commission: -${fmtN(order.grandTotal - order.vendorAmount)}\n` +
+        `💰 You receive: *${fmtN(order.vendorAmount)}*${shortNote}\n\n` +
+        `Manage it in your Trackeet dashboard → Orders.`,
+      productBase,
+      wa.phoneNumber,
+    );
+  }
+
+  const trackLink = await orderTrackUrl(order);
+  // Receipt to customer
+
+    sendReceipt(
     order,
     `✅ *Payment received — thank you!*\n\n` +
       `Order: *${noLink(order.orderNumber)}*\n` +
