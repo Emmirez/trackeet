@@ -9,7 +9,7 @@ const SERVICES = ["beauty", "home_services", "printing", "freelance", "pos"];
 
 const FIRST = {
   fashion: [
-    ["Can I exchange if it doesn't fit?", "Please chat with us before ordering to confirm our exchange terms."],
+    ["Can I exchange if it doesn't fit?", "If your item doesn't fit, message us as soon as you receive it. Keep it unworn with its tags while we confirm your exchange options."],
   ],
   food: [
     ["How long will my order take?", "It depends on the meal and your location. We'll confirm the time when you order."],
@@ -34,7 +34,7 @@ const FIRST = {
   pos: [["What are your charges?", "Each service shows its charge. Chat with us for larger amounts."]],
 };
 
-const defaultFaqs = (category, s) => {
+const defaultFaqs = (category, s,hasPolicy) => {
   const service = SERVICES.includes(category);
   const options = [];
   if (s?.deliveryEnabled) options.push("home delivery");
@@ -47,6 +47,14 @@ const defaultFaqs = (category, s) => {
     "How do I order?",
     "Open what you want and tap Order via WhatsApp" + (online ? ", or pay online." : "."),
   ]);
+    if (category === "fashion") {
+    list[0] = [
+      "Can I exchange if it doesn't fit?",
+      hasPolicy
+        ? "Please read our Refund Policy at the bottom of this page for exchange terms. If your item doesn't fit, message us as soon as you receive it."
+        : "If your item doesn't fit, message us as soon as you receive it. Keep it unworn with its tags while we confirm your exchange options.",
+    ];
+  }
     if (online && !["food", "pharmacy"].includes(category)) {
     list.push([
       "How do I buy the same product in different colors, sizes or materials?",
@@ -78,7 +86,7 @@ const build = async (owner) => {
   return {
     enabled: faq?.enabled ?? true,
     custom: !!faq?.custom,
-    items: faq?.custom ? faq.items : defaultFaqs(owner.businessCategory || "general", settings),
+    items: faq?.custom ? faq.items : defaultFaqs(owner.businessCategory || "general", settings, !!owner.refundPolicy),
   };
 };
 
@@ -86,7 +94,7 @@ const r = express.Router();
 
 r.get("/store/:storeName", asyncHandler(async (req, res) => {
   const owner = await User.findOne({ storeName: req.params.storeName, storeActive: true })
-    .select("businessCategory");
+    .select("businessCategory refundPolicy");
   if (!owner) throw new AppError("Store not found", 404);
   const data = await build(owner);
   res.json({ success: true, items: data.enabled ? data.items : [] });
