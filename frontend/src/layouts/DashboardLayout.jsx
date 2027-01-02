@@ -1,4 +1,4 @@
-import { Outlet, NavLink, useNavigate, useLocation } from "react-router-dom";
+import { Outlet, NavLink, useNavigate, useLocation, Navigate} from "react-router-dom";
 import { useState, useEffect, useRef, Suspense } from "react";
 import PageLoader from "../components/PageLoader.jsx";
 import {
@@ -39,6 +39,7 @@ import {
 } from "lucide-react";
 import { Globe as GlobeIcon } from "lucide-react";
 import useAuthStore from "../store/authStore.js";
+import { canOpen } from "../utils/teamAccess.js";
 import useThemeStore from "../store/themeStore.js";
 import { getInitials, avatarColor } from "../utils/helpers.js";
 import { useQuery } from "@tanstack/react-query";
@@ -121,6 +122,14 @@ export default function DashboardLayout() {
   const dropdownRef = useRef(null);
   const [openDropdown, setOpenDropdown] = useState(null);
 
+    useEffect(() => {
+    refreshUser();
+  }, []);
+
+  const nav = NAV.filter((i) => i.type === "group" || canOpen(user, i.to)).filter(
+    (i, n, all) => i.type !== "group" || (all[n + 1] && all[n + 1].type !== "group"),
+  );
+
   const { data: notifs, refetch: refetchNotifs } = useQuery({
     queryKey: ["notifications"],
     queryFn: () => notificationAPI.getAll().then((r) => r.data),
@@ -199,14 +208,14 @@ export default function DashboardLayout() {
     <div className="min-h-screen bg-gray-50 dark:bg-dark font-poppins">
       {sidebarOpen && (
         <div
-          className="fixed inset-0 bg-black/40 z-[45] lg:hidden" 
+          className="fixed inset-0 bg-black/40 z-[45] lg:hidden"
           onClick={() => setSidebarOpen(false)}
         />
       )}
 
       {/* Sidebar */}
       <aside
-             className={`sidebar z-50 lg:z-30 ${sidebarOpen ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0`}   
+        className={`sidebar z-50 lg:z-30 ${sidebarOpen ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0`}
       >
         {/* Logo */}
         <div className="flex items-center gap-3 px-5 py-5 border-b border-dark-200 dark:border-gray-700/40">
@@ -232,17 +241,19 @@ export default function DashboardLayout() {
           <span className="text-xs font-semibold text-primary capitalize">
             {user?.plan || "Free"} Plan
           </span>
-          <button
-            onClick={() => navigate("/dashboard/subscription")}
-            className="ml-auto text-xs text-primary font-medium hover:underline"
-          >
-            Upgrade
-          </button>
+          {!user?.teamRole && (
+            <button
+              onClick={() => navigate("/dashboard/subscription")}
+              className="ml-auto text-xs text-primary font-medium hover:underline"
+            >
+              Upgrade
+            </button>
+          )}
         </div>
 
         {/* Nav links */}
-                <nav className="flex-1 px-3 py-2 space-y-0.5 overflow-y-auto overscroll-contain">
-          {NAV.map((item) =>
+        <nav className="flex-1 px-3 py-2 space-y-0.5 overflow-y-auto overscroll-contain">
+          {nav.map((item) =>
             item.type === "group" ? (
               <p
                 key={item.label}
@@ -618,30 +629,43 @@ export default function DashboardLayout() {
         {/* Page content */}
         <main className="px-4 py-4 pb-24 lg:px-8 lg:py-6 lg:pb-6">
           <Suspense fallback={<PageLoader />}>
-            <Outlet />
+            {canOpen(user, location.pathname) ? (
+              <Outlet />
+            ) : (
+              <Navigate
+                to={
+                  user?.teamRole === "staff"
+                    ? "/dashboard/invoices"
+                    : "/dashboard"
+                }
+                replace
+              />
+            )}
           </Suspense>
         </main>
       </div>
 
       {/* Bottom nav */}
       <nav className="bottom-nav lg:hidden">
-        {BOTTOM_NAV.map(({ to, icon: Icon, label }) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={to === "/dashboard"}
-            className={({ isActive }) =>
-              `bottom-nav-item ${isActive ? "active" : ""}`
-            }
-          >
-            {({ isActive }) => (
-              <>
-                <Icon size={20} strokeWidth={isActive ? 2.5 : 1.8} />
-                <span className="text-[10px] font-medium">{label}</span>
-              </>
-            )}
-          </NavLink>
-        ))}
+        {BOTTOM_NAV.filter((i) => canOpen(user, i.to)).map(
+          ({ to, icon: Icon, label }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={to === "/dashboard"}
+              className={({ isActive }) =>
+                `bottom-nav-item ${isActive ? "active" : ""}`
+              }
+            >
+              {({ isActive }) => (
+                <>
+                  <Icon size={20} strokeWidth={isActive ? 2.5 : 1.8} />
+                  <span className="text-[10px] font-medium">{label}</span>
+                </>
+              )}
+            </NavLink>
+          ),
+        )}
       </nav>
 
       <FeedbackWidget />

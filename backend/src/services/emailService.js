@@ -18,6 +18,10 @@ export const sendEmail = async ({ to, subject, html, text }) => {
     });
     console.log(`✅ Email sent to ${to}`);
   } catch (err) {
-    console.error("Email error:", err.message);
+    console.error(
+      "Email error cause:",
+      err.cause?.cause?.code || err.cause?.code || err.cause?.message || "unknown",
+      err.statusCode || "",
+    );
   }
 };

@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import Webhook from "../models/Webhook.js";
 import { assertSafeUrl } from "../utils/safeUrl.js";
+import User from "../models/User.js";
 
 export const deliverWebhook = async (webhook, event, data) => {
   let ok = false;
@@ -47,6 +48,8 @@ export const deliverWebhook = async (webhook, event, data) => {
 
 export const triggerWebhook = async ({ userId, event, data }) => {
   try {
+    const owner = await User.findById(userId).select("plan status");
+    if (!owner || owner.status === "suspended" || (owner.plan || "free") === "free") return;
     const webhooks = await Webhook.find({ user: userId, status: "active", events: event });
     for (const webhook of webhooks) await deliverWebhook(webhook, event, data);
   } catch (err) {

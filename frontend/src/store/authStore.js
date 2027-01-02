@@ -94,8 +94,13 @@ const useAuthStore = create(
 
       refreshUser: async () => {
         try {
-          const res = await api.get("/auth/me");
-          set({ user: res.data.user });
+          const [me, ctx] = await Promise.all([api.get("/auth/me"), api.get("/team/context")]);
+          let user = me.data.user;
+          if (ctx.data.isTeamMember) {
+            const { _id, firstName, lastName, ...business } = ctx.data.owner;
+            user = { ...user, ...business, teamRole: ctx.data.role };
+          }
+          set({ user });
         } catch {}
       },
 

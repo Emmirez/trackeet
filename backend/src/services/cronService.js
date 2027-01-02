@@ -262,7 +262,7 @@ export const initCrons = () => {
     }
   });
   // Check expired subscriptions — every day at midnight
-  cron.schedule("0 0 * * *", async () => {
+  const checkSubscriptions = async () => {
     console.log("Checking expired subscriptions...");
     try {
       // Start scheduled plans, then end expired ones.
@@ -355,7 +355,9 @@ export const initCrons = () => {
     } catch (err) {
       console.error("Subscription expiry check failed:", err.message);
     }
-  });
+  };
+  setTimeout(checkSubscriptions, 15000);
+  cron.schedule("0 * * * *", checkSubscriptions);
 
   startCheckoutReminders();
   startCampaignWorker();

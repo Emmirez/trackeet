@@ -56,6 +56,13 @@ export const inviteMember = asyncHandler(async (req, res) => {
 
   // Check if email is already a registered user
   const existingUser = await User.findOne({ email });
+    if (existingUser?.businessName)
+    throw new AppError(
+      "This email already has its own Trackeet business. Use a different email for your staff.",
+      400,
+    );
+  if (existingUser && (await TeamMember.exists({ user: existingUser._id, status: "active" })))
+    throw new AppError("This person already belongs to another team", 400);
 
   // Generate invite token
   const inviteToken = crypto.randomBytes(32).toString("hex");
@@ -67,7 +74,7 @@ export const inviteMember = asyncHandler(async (req, res) => {
     email,
     name,
     role,
-    status: existingUser ? "active" : "pending",
+    status: "pending",
     inviteToken,
     inviteExpires,
   });
@@ -103,7 +110,7 @@ export const inviteMember = asyncHandler(async (req, res) => {
           <p style="margin:0;color:#64748b;font-size:12px;font-weight:600;text-transform:uppercase;">Your Role</p>
           <p style="margin:4px 0 0;color:#0f172a;font-size:16px;font-weight:700;text-transform:capitalize;">${role}</p>
           <p style="margin:4px 0 0;color:#64748b;font-size:13px;">
-            ${role === "manager" ? "Full access to invoices, customers and reports" : "Can create invoices and manage customers"}
+          ${role === "manager" ? "Manage sales, products, reports and other business tools" : "Manage invoices, customers, sales, orders and products"}
           </p>
         </div>
         <div style="text-align:center;margin:28px 0;">
@@ -250,6 +257,11 @@ export const getMyTeamContext = asyncHandler(async (req, res) => {
   });
   if (!membership) return res.json({ success: true, isTeamMember: false });
 
-  const owner = await User.findById(membership.owner).select("-password");
+  const owner = await User.findById(membership.owner).select(
+    "firstName lastName businessName businessLogo businessAddress businessCategory storeName plan status invoicePrefix invoiceTemplate",
+  );
+  if (!owner || owner.status === "suspended" || !PLAN_LIMITS[owner.plan])
+    return res.json({ success: true, isTeamMember: false });
+
   res.json({ success: true, isTeamMember: true, owner, role: membership.role });
 });
